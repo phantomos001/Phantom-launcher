@@ -15,6 +15,13 @@
             android:stateNotNeeded="true"
             android:screenOrientation="portrait">
 
+            <!-- Normal app drawer / Open button ke liye -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Home button launcher banne ke liye -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
