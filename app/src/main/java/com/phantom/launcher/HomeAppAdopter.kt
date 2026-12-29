@@ -12,12 +12,13 @@ class HomeAppAdapter(
     private val onOrderChanged: (List<String>) -> Unit
 ) : RecyclerView.Adapter<HomeAppAdapter.HomeAppViewHolder>() {
 
-    private val spring = OvershootInterpolator(1.15f)
+    private val bouncySpring = OvershootInterpolator(2.2f)
 
     inner class HomeAppViewHolder(val binding: ItemHomeAppBinding) :
         RecyclerView.ViewHolder(binding.root)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): HomeAppViewHolder {
+        parent.clipChildren = false
         val binding = ItemHomeAppBinding.inflate(
             LayoutInflater.from(parent.context), parent, false
         )
@@ -31,30 +32,33 @@ class HomeAppAdapter(
 
         val root = holder.binding.root
         root.alpha = 0f
-        root.translationY = 30f
-        root.scaleX = 0.88f
-        root.scaleY = 0.88f
+        root.scaleX = 0.45f
+        root.scaleY = 0.45f
+        root.translationY = 28f
         root.animate()
             .alpha(1f)
-            .translationY(0f)
             .scaleX(1f)
             .scaleY(1f)
-            .setStartDelay((position % 8) * 24L)
-            .setDuration(240L)
-            .setInterpolator(spring)
+            .translationY(0f)
+            .setStartDelay((position % 8) * 22L)
+            .setDuration(340L)
+            .setInterpolator(bouncySpring)
             .start()
 
-        holder.binding.homeIconCard.setOnClickListener { card ->
+        val card = holder.binding.homeIconCard
+        card.setOnClickListener {
             card.animate()
-                .scaleX(0.80f)
-                .scaleY(0.80f)
-                .setDuration(75L)
+                .scaleX(0.72f)
+                .scaleY(0.72f)
+                .translationY(6f)
+                .setDuration(70L)
                 .withEndAction {
                     card.animate()
                         .scaleX(1f)
                         .scaleY(1f)
-                        .setDuration(190L)
-                        .setInterpolator(spring)
+                        .translationY(0f)
+                        .setDuration(260L)
+                        .setInterpolator(bouncySpring)
                         .start()
                     onAppClick(app)
                 }
@@ -74,13 +78,6 @@ class HomeAppAdapter(
         val moved = apps.removeAt(from)
         apps.add(to, moved)
         notifyItemMoved(from, to)
-    }
-
-    fun removeAt(position: Int): AppInfo? {
-        if (position < 0 || position >= apps.size) return null
-        val removed = apps.removeAt(position)
-        notifyItemRemoved(position)
-        return removed
     }
 
     fun currentPackages(): List<String> = apps.map { it.packageName }
