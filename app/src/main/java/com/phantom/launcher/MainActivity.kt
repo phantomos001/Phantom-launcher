@@ -22,9 +22,8 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.RecyclerView
 import com.phantom.launcher.databinding.ActivityMainBinding
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -34,17 +33,17 @@ import kotlin.math.abs
 class MainActivity : AppCompatActivity() {
     private lateinit var b: ActivityMainBinding
     private lateinit var appAdapter: AppAdapter
-    private lateinit var homeAdapter: HomeAppAdapter
+    private lateinit var homeCanvas: HomeCanvasView
     private val handler = Handler(Looper.getMainLooper())
     private var allApps: List<AppInfo> = emptyList()
-    private var pinned: MutableList<String> = mutableListOf()
     private var isDrawerOpen = false
     private var isQsOpen = false
     private var isTorchOn = false
-    private var isReordering = false
     private var autoRotateOn = true
     private var startX = 0f
     private var startY = 0f
+    private var drawerDragActive = false
+    private var dropHandled = false
     private val bouncy = OvershootInterpolator(2.2f)
     private val soft = OvershootInterpolator(1.35f)
     private val smooth = DecelerateInterpolator(1.6f)
@@ -65,19 +64,74 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
-        b.rvHomeApps.clipChildren = false
-        b.rvHomeApps.clipToPadding = false
-        b.rvApps.clipChildren = false
-        b.rvApps.clipToPadding = false
-        loadPrefs()
+
+        setupHomeCanvas()
         setupDrawer()
-        setupHomeGrid()
-        setupDrawerDropZone()
+        setupHomeDragReceiver()
         setupDock()
         setupQs()
         loadApps()
         animateEntrance()
         handler.post(ticker)
+    }
+
+    private fun setupHomeCanvas() {
+        b.rvHomeApps.visibility = View.GONE
+        homeCanvas = HomeCanvasView(this)
+        val lp = ConstraintLayout.LayoutParams(0, 0).apply {
+            topToBottom = R.id.clockCard
+            bottomToTop = R.id.tvHomeHint
+            startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            topMargin = dp(8)
+            bottomMargin = dp(4)
+        }
+        b.homeContainer.addView(homeCanvas, lp)
+        homeCanvas.onOpenApp = { app ->
+            haptic(14L)
+            launchPkg(app.packageName)
+        }
+        homeCanvas.onHaptic = { ms -> haptic(ms) }
+    }
+
+    private fun setupHomeDragReceiver() {
+        b.homeContainer.setOnDragListener { _, event ->
+            when (event.action) {
+                DragEvent.ACTION_DRAG_STARTED -> true
+                DragEvent.ACTION_DRAG_ENTERED -> {
+                    b.tvHomeHint.text = "Drop anywhere on Home grid"
+                    true
+                }
+                DragEvent.ACTION_DROP -> {
+                    val app = event.localState as? AppInfo
+                    if (app != null) {
+                        val cLoc = IntArray(2)
+                        val hLoc = IntArray(2)
+                        homeCanvas.getLocationInWindow(cLoc)
+                        b.homeContainer.getLocationInWindow(hLoc)
+                        val cx = event.x - (cLoc[0] - hLoc[0])
+                        val cy = event.y - (cLoc[1] - hLoc[1])
+                        homeCanvas.dropFromDrawer(app, cx, cy)
+                        dropHandled = true
+                        Toast.makeText(this, "${app.label} placed on Home", Toast.LENGTH_SHORT).show()
+                    }
+                    true
+                }
+                DragEvent.ACTION_DRAG_ENDED -> {
+                    if (drawerDragActive) {
+                        drawerDragActive = false
+                        b.tvHomeHint.text = "Hold & drag app to Home • Swipe up: Drawer • Swipe down: Control Center"
+                        b.drawerContainer.animate().translationY(0f).alpha(1f).setDuration(220L).start()
+                        if (dropHandled) {
+                            dropHandled = false
+                            closeDrawer()
+                        }
+                    }
+                    true
+                }
+                else -> true
+            }
+        }
     }
 
     private fun animateEntrance() {
@@ -88,11 +142,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (isReordering) return super.dispatchTouchEvent(ev)
+        if (isDrawerOpen && drawerDragActive) return super.dispatchTouchEvent(ev)
         when (ev.action) {
             MotionEvent.ACTION_DOWN -> { startX = ev.x; startY = ev.y }
             MotionEvent.ACTION_UP -> {
-                if (isReordering) return super.dispatchTouchEvent(ev)
                 val dx = ev.x - startX; val dy = ev.y - startY
                 if (abs(dy) > abs(dx) && abs(dy) > 85f) {
                     if (!isQsOpen && !isDrawerOpen && dy > 85f) { openQs(); return true }
@@ -105,16 +158,8 @@ class MainActivity : AppCompatActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
-    private fun loadPrefs() {
-        pinned = (getSharedPreferences("phantom_prefs", Context.MODE_PRIVATE).getStringSet("pinned_apps", null) ?: emptySet()).toMutableList()
-    }
-    private fun savePinned(order: List<String>) {
-        pinned = order.toMutableList()
-        getSharedPreferences("phantom_prefs", Context.MODE_PRIVATE).edit().putStringSet("pinned_apps", order.toSet()).apply()
-    }
-
     private fun setupDrawer() {
-        appAdapter = AppAdapter(emptyList(), { app -> haptic(14L); launchPkg(app.packageName) }, { app, v -> startAppDrag(app, v) })
+        appAdapter = AppAdapter(emptyList(), { app -> haptic(14L); launchPkg(app.packageName) }, { app, v -> startDrawerDrag(app, v) })
         b.rvApps.layoutManager = GridLayoutManager(this, 4)
         b.rvApps.adapter = appAdapter
         b.rvApps.itemAnimator?.addDuration = 180L
@@ -128,71 +173,25 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun startAppDrag(app: AppInfo, view: View) {
-        haptic(20L)
+    private fun startDrawerDrag(app: AppInfo, view: View) {
+        haptic(22L)
         hideKeyboard()
         b.etSearch.clearFocus()
-        showDropZone()
+        drawerDragActive = true
+        dropHandled = false
+
+        // Drawer ko neeche slide karke Home screen reveal karo taaki kisi bhi position pe drop kar sako
+        b.drawerContainer.animate()
+            .translationY(b.drawerContainer.height.toFloat() * 1.05f)
+            .alpha(0.12f)
+            .setDuration(220L)
+            .setInterpolator(smooth)
+            .start()
+
         val data = ClipData.newIntent("phantom_pin", Intent())
         val shadow = View.DragShadowBuilder(view)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) view.startDragAndDrop(data, shadow, app, 0)
         else { @Suppress("DEPRECATION") view.startDrag(data, shadow, app, 0) }
-    }
-
-    private fun setupDrawerDropZone() {
-        b.dropZoneDrawer.setOnDragListener { _, event ->
-            when (event.action) {
-                DragEvent.ACTION_DRAG_STARTED -> true
-                DragEvent.ACTION_DRAG_ENTERED -> { b.dropZoneDrawer.animate().scaleX(1.08f).scaleY(1.08f).setDuration(120L).setInterpolator(bouncy).start(); true }
-                DragEvent.ACTION_DRAG_EXITED -> { b.dropZoneDrawer.animate().scaleX(1f).scaleY(1f).setDuration(120L).start(); true }
-                DragEvent.ACTION_DROP -> { (event.localState as? AppInfo)?.let { pinApp(it); closeDrawer() }; true }
-                DragEvent.ACTION_DRAG_ENDED -> { hideDropZone(); true }
-                else -> true
-            }
-        }
-    }
-    private fun showDropZone() {
-        b.dropZoneDrawer.visibility = View.VISIBLE; b.dropZoneDrawer.alpha = 0f; b.dropZoneDrawer.scaleX = 0.7f; b.dropZoneDrawer.scaleY = 0.7f
-        b.dropZoneDrawer.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(240L).setInterpolator(bouncy).start()
-    }
-    private fun hideDropZone() {
-        b.dropZoneDrawer.animate().alpha(0f).scaleX(0.85f).scaleY(0.85f).setDuration(150L).withEndAction { b.dropZoneDrawer.visibility = View.GONE }.start()
-    }
-    private fun pinApp(app: AppInfo) {
-        if (!pinned.contains(app.packageName)) { pinned.add(app.packageName); savePinned(pinned) }
-        refreshHome(); haptic(24L)
-        Toast.makeText(this, "${app.label} pinned to Home", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun setupHomeGrid() {
-        homeAdapter = HomeAppAdapter(mutableListOf(), { app -> haptic(14L); launchPkg(app.packageName) }, { order -> if (order.isNotEmpty()) savePinned(order) })
-        b.rvHomeApps.layoutManager = GridLayoutManager(this, 4)
-        b.rvHomeApps.adapter = homeAdapter
-        b.rvHomeApps.itemAnimator?.addDuration = 200L
-        b.rvHomeApps.itemAnimator?.moveDuration = 200L
-        val helper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT, 0) {
-            override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
-                homeAdapter.moveItem(vh.bindingAdapterPosition, target.bindingAdapterPosition); return true
-            }
-            override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {}
-            override fun onSelectedChanged(vh: RecyclerView.ViewHolder?, state: Int) {
-                super.onSelectedChanged(vh, state)
-                if (state == ItemTouchHelper.ACTION_STATE_DRAG) {
-                    isReordering = true; haptic(18L)
-                    vh?.itemView?.animate()?.scaleX(1.12f)?.scaleY(1.12f)?.setDuration(120L)?.setInterpolator(bouncy)?.start()
-                }
-            }
-            override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
-                super.clearView(rv, vh); isReordering = false
-                vh.itemView.animate().scaleX(1f).scaleY(1f).setDuration(260L).setInterpolator(bouncy).start()
-                homeAdapter.persistOrder()
-            }
-        })
-        helper.attachToRecyclerView(b.rvHomeApps)
-    }
-    private fun refreshHome() {
-        val set = pinned.toSet()
-        homeAdapter.updateList(if (set.isNotEmpty()) allApps.filter { set.contains(it.packageName) } else allApps.take(8))
     }
 
     private fun setupQs() {
@@ -232,6 +231,7 @@ class MainActivity : AppCompatActivity() {
         b.homeContainer.animate().scaleX(0.92f).scaleY(0.92f).alpha(0.55f).setDuration(300L).setInterpolator(soft).start()
         haptic(18L)
     }
+
     private fun closeQs() {
         if (!isQsOpen) return
         isQsOpen = false
@@ -241,6 +241,7 @@ class MainActivity : AppCompatActivity() {
         b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(300L).setInterpolator(soft).start()
         haptic(12L)
     }
+
     private fun fillNotifications() {
         b.llNotifications.removeAllViews()
         val listener = PhantomNotificationListener.instance
@@ -258,9 +259,10 @@ class MainActivity : AppCompatActivity() {
         if (count == 0) {
             addNotifCard("Phantom Control Center", "Pull down anytime for Realme-style quick toggles & brightness.")
             addNotifCard("Battery & System", "ColorOS smooth mode active • All services normal")
-            addNotifCard("Tip: Drag & Drop", "Long-press an app in Drawer and drop on top bar to pin on Home.")
+            addNotifCard("Tip: Free Placement", "Drawer se app drag karke Home pe kahin bhi drop karo.")
         }
     }
+
     private fun addNotifCard(title: String, body: String) {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
@@ -278,6 +280,7 @@ class MainActivity : AppCompatActivity() {
         }.start()
         haptic(14L)
     }
+
     private fun toggleTorch() {
         try {
             val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -287,6 +290,7 @@ class MainActivity : AppCompatActivity() {
             b.tileFlashlight.setBackgroundResource(if (isTorchOn) R.drawable.bg_bento_tile_active else R.drawable.bg_bento_tile)
         } catch (_: Exception) { Toast.makeText(this, "Flashlight unavailable", Toast.LENGTH_SHORT).show() }
     }
+
     private fun expandShade() {
         try {
             val s = getSystemService(Context.STATUS_BAR_SERVICE)
@@ -306,19 +310,25 @@ class MainActivity : AppCompatActivity() {
     private fun openDrawer() {
         if (isDrawerOpen) return
         isDrawerOpen = true; hideKeyboard(); b.etSearch.clearFocus()
-        b.drawerContainer.visibility = View.VISIBLE; b.drawerContainer.alpha = 0f; b.drawerContainer.translationY = 180f
+        b.drawerContainer.visibility = View.VISIBLE
+        b.drawerContainer.translationY = 0f
+        b.drawerContainer.alpha = 0f
+        b.drawerContainer.translationY = 180f
         b.drawerContainer.animate().alpha(1f).translationY(0f).setDuration(360L).setInterpolator(soft).start()
         b.homeContainer.animate().scaleX(0.90f).scaleY(0.90f).alpha(0.45f).translationY(-20f).setDuration(320L).setInterpolator(soft).start()
         appAdapter.updateList(currentDrawerList())
         haptic(18L)
     }
+
     private fun currentDrawerList(): List<AppInfo> {
         val q = b.etSearch.text?.toString()?.trim()?.lowercase().orEmpty()
         return if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(q) }
     }
+
     private fun closeDrawer() {
         if (!isDrawerOpen) return
-        isDrawerOpen = false; hideKeyboard(); b.dropZoneDrawer.visibility = View.GONE; b.etSearch.clearFocus()
+        isDrawerOpen = false; hideKeyboard(); b.etSearch.clearFocus()
+        b.drawerContainer.animate().translationY(0f).alpha(1f).setDuration(1L).start()
         b.drawerContainer.animate().alpha(0f).translationY(180f).setDuration(230L).setInterpolator(smooth)
             .withEndAction { b.drawerContainer.visibility = View.GONE; b.etSearch.setText("") }.start()
         b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).translationY(0f).setDuration(300L).setInterpolator(soft).start()
@@ -332,30 +342,38 @@ class MainActivity : AppCompatActivity() {
             .map { AppInfo(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.loadIcon(pm)) }
             .sortedBy { it.label.lowercase() }
         appAdapter.updateList(allApps)
-        refreshHome()
+        homeCanvas.syncApps(allApps, allApps.take(8).map { it.packageName })
         b.tvAppCount.text = "${allApps.size} Apps installed"
     }
+
     private fun filterApps(q: String) {
         val s = q.trim().lowercase()
         appAdapter.updateList(if (s.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(s) })
     }
+
     private fun launchPkg(pkg: String) {
         val i = packageManager.getLaunchIntentForPackage(pkg)
         if (i != null) try { startActivity(i) } catch (_: Exception) { Toast.makeText(this, "Unable to open", Toast.LENGTH_SHORT).show() }
         else Toast.makeText(this, "App not found", Toast.LENGTH_SHORT).show()
     }
+
     private fun openIntent(i: Intent, msg: String) {
         try { startActivity(i) } catch (_: Exception) { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
     }
+
     private fun dockTap(v: View) {
         v.animate().scaleX(0.72f).scaleY(0.72f).translationY(6f).setDuration(70L).withEndAction {
             v.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(260L).setInterpolator(bouncy).start()
         }.start()
         haptic(12L)
     }
+
     private fun hideKeyboard() {
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(b.root.windowToken, 0)
     }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
     private fun haptic(ms: Long) {
         val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
