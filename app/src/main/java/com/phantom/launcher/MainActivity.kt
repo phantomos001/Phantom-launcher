@@ -316,8 +316,33 @@ class MainActivity : AppCompatActivity() {
         binding.btnSystemShade.setOnClickListener { bounceTile(it); expandNativeStatusBar() }
     }
 
-    private fun openControlCenter() {
+        private fun openControlCenter() {
         if (isQsOpen) return
+        isQsOpen = true
+        populateNotifications()
+        val h = resources.displayMetrics.heightPixels.toFloat()
+        binding.qsContainer.visibility = View.VISIBLE
+        binding.qsContainer.alpha = 0f
+        binding.qsContainer.translationY = -h
+        binding.qsContainer.animate().alpha(1f).translationY(0f)
+            .setDuration(320L).setInterpolator(smooth).start()
+        binding.homeContainer.animate().scaleX(0.94f).scaleY(0.94f).alpha(0.55f)
+            .setDuration(280L).setInterpolator(smooth).start()
+        triggerSoftHaptic(18L)
+    }
+
+    private fun closeControlCenter() {
+        if (!isQsOpen) return
+        isQsOpen = false
+        val h = resources.displayMetrics.heightPixels.toFloat()
+        binding.qsContainer.animate().alpha(0f).translationY(-h)
+            .setDuration(260L).setInterpolator(smooth)
+            .withEndAction { binding.qsContainer.visibility = View.GONE }.start()
+        binding.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f)
+            .setDuration(260L).setInterpolator(spring).start()
+        triggerSoftHaptic(12L)
+    }
+
     private fun populateNotifications() {
         binding.llNotifications.removeAllViews()
         var count = 0
