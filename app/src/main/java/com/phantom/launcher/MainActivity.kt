@@ -84,7 +84,7 @@ class MainActivity : AppCompatActivity() {
             startToStart = ConstraintLayout.LayoutParams.PARENT_ID
             endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
             topMargin = dp(8)
-            bottomMargin = dp(4)
+            bottomMargin = dp(6)
         }
         b.homeContainer.addView(homeCanvas, lp)
         homeCanvas.onOpenApp = { app ->
@@ -141,11 +141,19 @@ class MainActivity : AppCompatActivity() {
         b.llDock.animate().alpha(1f).translationY(0f).setStartDelay(120L).setDuration(430L).setInterpolator(bouncy).start()
     }
 
+    // 🔥 FIX: Home canvas pe app drag ho raha ho to Drawer/QS bilkul trigger na ho
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (isDrawerOpen && drawerDragActive) return super.dispatchTouchEvent(ev)
+        if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
+            return super.dispatchTouchEvent(ev)
+        }
+
         when (ev.action) {
             MotionEvent.ACTION_DOWN -> { startX = ev.x; startY = ev.y }
             MotionEvent.ACTION_UP -> {
+                if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
+                    return super.dispatchTouchEvent(ev)
+                }
                 val dx = ev.x - startX; val dy = ev.y - startY
                 if (abs(dy) > abs(dx) && abs(dy) > 85f) {
                     if (!isQsOpen && !isDrawerOpen && dy > 85f) { openQs(); return true }
@@ -180,7 +188,6 @@ class MainActivity : AppCompatActivity() {
         drawerDragActive = true
         dropHandled = false
 
-        // Drawer ko neeche slide karke Home screen reveal karo taaki kisi bhi position pe drop kar sako
         b.drawerContainer.animate()
             .translationY(b.drawerContainer.height.toFloat() * 1.05f)
             .alpha(0.12f)
