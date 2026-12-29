@@ -102,7 +102,6 @@ class MainActivity : AppCompatActivity() {
             .setDuration(400L).setInterpolator(spring).start()
     }
 
-    // Swipe DOWN -> Control Center | Swipe UP -> Drawer
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.action) {
             MotionEvent.ACTION_DOWN -> {
@@ -561,4 +560,9 @@ class MainActivity : AppCompatActivity() {
             openSystemIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Camera not found")
         }
         binding.dockDrawer.setOnClickListener {
-            animateDockT
+            animateDockTap(it)
+            openDrawer()
+        }
+    }
+
+    priv
