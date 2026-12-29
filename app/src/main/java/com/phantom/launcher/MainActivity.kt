@@ -2,6 +2,7 @@ package com.phantom.launcher
 
 import android.content.*
 import android.graphics.Color
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.hardware.camera2.CameraCharacteristics
@@ -171,11 +172,14 @@ class MainActivity : AppCompatActivity() {
             b.drawerContainer.animate().translationY(0f).setDuration(180L).start()
         }
         if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
+            // Stuck drag state ko auto-clear karo
             homeCanvas.cancelTouch()
         }
     }
     if (drawerDragActive) return super.dispatchTouchEvent(ev)
-    if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) return super.dispatchTouchEvent(ev)
+    if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
+        return super.dispatchTouchEvent(ev)
+    }
 
     when (ev.action) {
         MotionEvent.ACTION_DOWN -> {
@@ -230,6 +234,7 @@ class MainActivity : AppCompatActivity() {
 }
 
 private fun beginDrawerSwipeOpen() {
+    dismissAppContextMenu()
     if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
     hideKeyboard(); b.etSearch.clearFocus(); b.rvApps.scrollToPosition(0)
     b.drawerContainer.animate().cancel(); b.homeContainer.animate().cancel()
@@ -298,7 +303,6 @@ private fun snapDrawerClosed() {
     b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).translationY(0f).setDuration(240L).setInterpolator(iosEase).start()
     haptic(8L)
 }
-
 private fun setupDrawer() {
     appAdapter = AppAdapter(emptyList(), { app -> haptic(12L); launchPkg(app.packageName) }, { app, v -> startDrawerDrag(app, v) })
     b.rvApps.layoutManager = GridLayoutManager(this, 4)
@@ -345,99 +349,99 @@ private fun currentDrawerList(): List<AppInfo> {
     val q = b.etSearch.text?.toString()?.trim()?.lowercase().orEmpty()
     return if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(q) }
 }
-    private fun setupQs() {
-        b.btnCloseQs.setOnClickListener { closeQs() }
-        b.btnCloseQsBottom.setOnClickListener { closeQs() }
-        b.btnQsSettings.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_SETTINGS), "Settings unavailable") }
-        b.tileWifiBig.setOnClickListener {
-            bounce(it)
-            openIntent(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Intent(Settings.Panel.ACTION_WIFI) else Intent(Settings.ACTION_WIFI_SETTINGS), "Wi-Fi unavailable")
-        }
-        b.tileBluetooth.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "Bluetooth unavailable") }
-        b.tileFlashlight.setOnClickListener { bounce(it); toggleTorch() }
-        b.tileAirplane.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), "Airplane unavailable") }
-        b.tileRotate.setOnClickListener {
-            bounce(it); autoRotateOn = !autoRotateOn
-            b.tileRotate.setBackgroundResource(if (autoRotateOn) R.drawable.bg_bento_tile_active else R.drawable.bg_bento_tile)
-        }
-        b.tileSound.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_SOUND_SETTINGS), "Sound unavailable") }
-        b.seekBrightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                if (fromUser) { window.attributes = window.attributes.apply { screenBrightness = (p / 100f).coerceIn(0.02f, 1f) } }
-            }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) { haptic(8L) }
-        })
-        b.btnNotifAccess.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), "Notification access unavailable") }
-        b.btnSystemShade.setOnClickListener { bounce(it); expandShade() }
-    }
 
-    private fun openQs() {
-        if (isQsOpen) return
-        dismissAppContextMenu()
-        if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
-        isQsOpen = true; fillNotifications()
-        val h = resources.displayMetrics.heightPixels.toFloat()
-        b.qsContainer.animate().cancel(); b.qsContainer.visibility = View.VISIBLE
-        b.qsContainer.alpha = 1f; b.qsContainer.translationY = -h
-        b.qsContainer.animate().translationY(0f).setDuration(340L).setInterpolator(iosEase).start()
-        b.homeContainer.animate().scaleX(0.92f).scaleY(0.92f).alpha(0.5f).setDuration(300L).setInterpolator(iosEase).start()
-        val tiles = listOf<View>(b.tileWifiBig, b.tileBluetooth, b.tileFlashlight, b.tileAirplane, b.tileRotate, b.tileSound)
-        tiles.forEachIndexed { i, v ->
-            v.animate().cancel()
-            v.alpha = 0f; v.translationY = 14f; v.scaleX = 0.97f; v.scaleY = 0.97f
-            v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
-                .setStartDelay(80L + i * 22L).setDuration(260L).setInterpolator(iosEase).start()
-        }
-        haptic(14L)
+private fun setupQs() {
+    b.btnCloseQs.setOnClickListener { closeQs() }
+    b.btnCloseQsBottom.setOnClickListener { closeQs() }
+    b.btnQsSettings.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_SETTINGS), "Settings unavailable") }
+    b.tileWifiBig.setOnClickListener {
+        bounce(it)
+        openIntent(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Intent(Settings.Panel.ACTION_WIFI) else Intent(Settings.ACTION_WIFI_SETTINGS), "Wi-Fi unavailable")
     }
-
-    private fun closeQs() {
-        if (!isQsOpen) return
-        isQsOpen = false; val h = resources.displayMetrics.heightPixels.toFloat()
-        listOf<View>(b.tileWifiBig, b.tileBluetooth, b.tileFlashlight, b.tileAirplane, b.tileRotate, b.tileSound).forEach {
-            it.animate().cancel(); it.alpha = 1f; it.translationY = 0f; it.scaleX = 1f; it.scaleY = 1f
-        }
-        b.qsContainer.animate().cancel()
-        b.qsContainer.animate().translationY(-h).setDuration(250L).setInterpolator(iosEase)
-            .withEndAction { b.qsContainer.visibility = View.GONE }.start()
-        b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(260L).setInterpolator(iosEase).start()
-        haptic(8L)
+    b.tileBluetooth.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "Bluetooth unavailable") }
+    b.tileFlashlight.setOnClickListener { bounce(it); toggleTorch() }
+    b.tileAirplane.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), "Airplane unavailable") }
+    b.tileRotate.setOnClickListener {
+        bounce(it); autoRotateOn = !autoRotateOn
+        b.tileRotate.setBackgroundResource(if (autoRotateOn) R.drawable.bg_bento_tile_active else R.drawable.bg_bento_tile)
     }
-
-    private fun fillNotifications() {
-        b.llNotifications.removeAllViews()
-        val listener = PhantomNotificationListener.instance
-        var count = 0
-        if (listener != null) try {
-            listener.activeNotifications?.take(6)?.forEach { sbn ->
-                val ex = sbn.notification.extras
-                addNotifCard(ex.getCharSequence("android.title")?.toString() ?: "Notification",
-                    ex.getCharSequence("android.text")?.toString() ?: sbn.packageName)
-                count++
-            }
-        } catch (_: Exception) {}
-        if (count == 0) {
-            addNotifCard("Phantom Control Center", "Pull down anytime for Realme-style quick toggles & brightness.")
-            addNotifCard("Battery & System", "ColorOS smooth mode active • $batteryPct% remaining")
-            addNotifCard("Tip: Hold 2s on Home icon", "App Info, Remove from Home ya drag ke liye 2 sec hold karo.")
+    b.tileSound.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_SOUND_SETTINGS), "Sound unavailable") }
+    b.seekBrightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+            if (fromUser) { window.attributes = window.attributes.apply { screenBrightness = (p / 100f).coerceIn(0.02f, 1f) } }
         }
-    }
+        override fun onStartTrackingTouch(sb: SeekBar?) {}
+        override fun onStopTrackingTouch(sb: SeekBar?) { haptic(8L) }
+    })
+    b.btnNotifAccess.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), "Notification access unavailable") }
+    b.btnSystemShade.setOnClickListener { bounce(it); expandShade() }
+}
 
-    private fun addNotifCard(title: String, body: String) {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(32, 24, 32, 24); background = getDrawable(R.drawable.bg_notif_card)
+private fun openQs() {
+    if (isQsOpen) return
+    dismissAppContextMenu()
+    if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
+    isQsOpen = true; fillNotifications()
+    val h = resources.displayMetrics.heightPixels.toFloat()
+    b.qsContainer.animate().cancel(); b.qsContainer.visibility = View.VISIBLE
+    b.qsContainer.alpha = 1f; b.qsContainer.translationY = -h
+    b.qsContainer.animate().translationY(0f).setDuration(340L).setInterpolator(iosEase).start()
+    b.homeContainer.animate().scaleX(0.92f).scaleY(0.92f).alpha(0.5f).setDuration(300L).setInterpolator(iosEase).start()
+    val tiles = listOf<View>(b.tileWifiBig, b.tileBluetooth, b.tileFlashlight, b.tileAirplane, b.tileRotate, b.tileSound)
+    tiles.forEachIndexed { i, v ->
+        v.animate().cancel()
+        v.alpha = 0f; v.translationY = 14f; v.scaleX = 0.97f; v.scaleY = 0.97f
+        v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+            .setStartDelay(80L + i * 22L).setDuration(260L).setInterpolator(iosEase).start()
+    }
+    haptic(14L)
+}
+
+private fun closeQs() {
+    if (!isQsOpen) return
+    isQsOpen = false; val h = resources.displayMetrics.heightPixels.toFloat()
+    listOf<View>(b.tileWifiBig, b.tileBluetooth, b.tileFlashlight, b.tileAirplane, b.tileRotate, b.tileSound).forEach {
+        it.animate().cancel(); it.alpha = 1f; it.translationY = 0f; it.scaleX = 1f; it.scaleY = 1f
+    }
+    b.qsContainer.animate().cancel()
+    b.qsContainer.animate().translationY(-h).setDuration(250L).setInterpolator(iosEase)
+        .withEndAction { b.qsContainer.visibility = View.GONE }.start()
+    b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(260L).setInterpolator(iosEase).start()
+    haptic(8L)
+}
+
+private fun fillNotifications() {
+    b.llNotifications.removeAllViews()
+    val listener = PhantomNotificationListener.instance
+    var count = 0
+    if (listener != null) try {
+        listener.activeNotifications?.take(6)?.forEach { sbn ->
+            val ex = sbn.notification.extras
+            addNotifCard(ex.getCharSequence("android.title")?.toString() ?: "Notification",
+                ex.getCharSequence("android.text")?.toString() ?: sbn.packageName)
+            count++
         }
-        card.addView(TextView(this).apply { text = title; setTextColor(Color.WHITE); textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
-        card.addView(TextView(this).apply { text = body; setTextColor(0xCCFFFFFF.toInt()); textSize = 12f; setPadding(0, 6, 0, 0) })
-        card.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 18 }
-        b.llNotifications.addView(card)
+    } catch (_: Exception) {}
+    if (count == 0) {
+        addNotifCard("Phantom Control Center", "Pull down anytime for Realme-style quick toggles & brightness.")
+        addNotifCard("Battery & System", "ColorOS smooth mode active • $batteryPct% remaining")
+        addNotifCard("Tip: Hold 2s on Home icon", "App Info / Remove from Home ke liye 2s hold karo; hilane par drag hoga.")
     }
+}
 
+private fun addNotifCard(title: String, body: String) {
+    val card = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(32, 24, 32, 24); background = getDrawable(R.drawable.bg_notif_card)
+    }
+    card.addView(TextView(this).apply { text = title; setTextColor(Color.WHITE); textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
+    card.addView(TextView(this).apply { text = body; setTextColor(0xCCFFFFFF.toInt()); textSize = 12f; setPadding(0, 6, 0, 0) })
+    card.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 18 }
+    b.llNotifications.addView(card)
+}
     private fun setDockIcon(iv: ImageView, drawable: Drawable) {
         iv.setImageDrawable(drawable)
-        val adaptive = drawable is android.graphics.drawable.AdaptiveIconDrawable
+        val adaptive = drawable is AdaptiveIconDrawable
         iv.scaleX = if (adaptive) 1.38f else 1f
         iv.scaleY = if (adaptive) 1.38f else 1f
     }
@@ -564,7 +568,6 @@ private fun currentDrawerList(): List<AppInfo> {
         haptic(10L)
     }
 
-    // 🔥 2-Second Hold Context Menu (ColorOS/iOS Style)
     private fun showAppContextMenu(app: AppInfo) {
         dismissAppContextMenu()
         val overlay = FrameLayout(this).apply {
