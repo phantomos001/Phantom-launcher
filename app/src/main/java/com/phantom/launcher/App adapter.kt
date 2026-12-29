@@ -8,7 +8,8 @@ import com.phantom.launcher.databinding.ItemAppBinding
 
 class AppAdapter(
     private var apps: List<AppInfo>,
-    private val onAppClick: (AppInfo) -> Unit
+    private val onAppClick: (AppInfo) -> Unit,
+    private val onAppLongClick: (AppInfo) -> Unit
 ) : RecyclerView.Adapter<AppAdapter.AppViewHolder>() {
 
     private val spring = OvershootInterpolator(1.15f)
@@ -25,7 +26,6 @@ class AppAdapter(
         holder.binding.ivAppIcon.setImageDrawable(app.icon)
         holder.binding.tvAppLabel.text = app.label
 
-        // ColorOS/iOS staggered spring entrance
         val root = holder.binding.root
         root.alpha = 0f
         root.translationY = 46f
@@ -41,7 +41,6 @@ class AppAdapter(
             .setInterpolator(spring)
             .start()
 
-        // Soft squircle press bounce
         holder.binding.iconCard.setOnClickListener { card ->
             card.animate()
                 .scaleX(0.80f)
@@ -57,6 +56,24 @@ class AppAdapter(
                     onAppClick(app)
                 }
                 .start()
+        }
+
+        holder.binding.iconCard.setOnLongClickListener { card ->
+            card.animate()
+                .scaleX(0.85f)
+                .scaleY(0.85f)
+                .setDuration(80L)
+                .withEndAction {
+                    card.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(180L)
+                        .setInterpolator(spring)
+                        .start()
+                    onAppLongClick(app)
+                }
+                .start()
+            true
         }
     }
 
