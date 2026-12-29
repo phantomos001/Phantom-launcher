@@ -445,4 +445,22 @@ class MainActivity : AppCompatActivity() {
             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
         } else { @Suppress("DEPRECATION") getSystemService(Context.VIBRATOR_SERVICE) as Vibrator }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) 
-        vib.vibrate(VibrationEffect.crea
+
+        VibrationEffect.createOneShot(ms, 140))
+        else { @Suppress("DEPRECATION") vib.vibrate(ms) }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        handler.removeCallbacks(ticker)
+        if (isTorchOn) try {
+            val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            cm.cameraIdList.firstOrNull()?.let { cm.setTorchMode(it, false) }
+        } catch (_: Exception) {}
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (isQsOpen) closeQs() else if (isDrawerOpen) closeDrawer()
+    }
+}
