@@ -17,7 +17,7 @@
             android:layout_height="match_parent"
             android:background="@drawable/bg_home_scrim" />
 
-        <!-- Compact Glass Clock Widget -->
+        <!-- Clock Widget -->
         <LinearLayout
             android:id="@+id/clockCard"
             android:layout_width="wrap_content"
@@ -60,7 +60,7 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Home Apps Grid: clipChildren=false taaki bounce/drag me half cut na ho -->
+        <!-- Home Apps Grid -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rvHomeApps"
             android:layout_width="0dp"
@@ -91,7 +91,7 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent" />
 
-        <!-- Glass Dock -->
+        <!-- Dock -->
         <LinearLayout
             android:id="@+id/llDock"
             android:layout_width="wrap_content"
@@ -116,8 +116,6 @@
                 android:background="@drawable/bg_dock_item"
                 android:backgroundTint="#33FF6B6B"
                 android:clickable="true"
-                android:elevation="4dp"
-                android:focusable="true"
                 android:gravity="center"
                 android:text="📞"
                 android:textSize="21sp" />
@@ -130,8 +128,6 @@
                 android:background="@drawable/bg_dock_item"
                 android:backgroundTint="#334CAF50"
                 android:clickable="true"
-                android:elevation="4dp"
-                android:focusable="true"
                 android:gravity="center"
                 android:text="💬"
                 android:textSize="21sp" />
@@ -144,8 +140,6 @@
                 android:background="@drawable/bg_dock_item"
                 android:backgroundTint="#333F8CFF"
                 android:clickable="true"
-                android:elevation="4dp"
-                android:focusable="true"
                 android:gravity="center"
                 android:text="🌐"
                 android:textSize="21sp" />
@@ -158,8 +152,6 @@
                 android:background="@drawable/bg_dock_item"
                 android:backgroundTint="#33FFB300"
                 android:clickable="true"
-                android:elevation="4dp"
-                android:focusable="true"
                 android:gravity="center"
                 android:text="📷"
                 android:textSize="21sp" />
@@ -172,8 +164,6 @@
                 android:background="@drawable/bg_dock_item"
                 android:backgroundTint="#338B5CF6"
                 android:clickable="true"
-                android:elevation="4dp"
-                android:focusable="true"
                 android:gravity="center"
                 android:text="⊞"
                 android:textColor="#FFFFD800"
@@ -232,7 +222,6 @@
                 android:layout_marginEnd="8dp"
                 android:background="@drawable/bg_bento_tile"
                 android:clickable="true"
-                android:focusable="true"
                 android:gravity="center"
                 android:text="⚙️"
                 android:textSize="20sp" />
@@ -243,7 +232,6 @@
                 android:layout_height="44dp"
                 android:background="@drawable/bg_bento_tile"
                 android:clickable="true"
-                android:focusable="true"
                 android:gravity="center"
                 android:text="✕"
                 android:textColor="#FFFFFF"
@@ -264,8 +252,6 @@
                 android:layout_weight="2.05"
                 android:background="@drawable/bg_bento_tile_active"
                 android:clickable="true"
-                android:elevation="6dp"
-                android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:padding="16dp">
@@ -309,10 +295,8 @@
                     android:layout_weight="1"
                     android:background="@drawable/bg_bento_tile"
                     android:clickable="true"
-                    android:focusable="true"
                     android:gravity="center"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="10dp">
+                    android:orientation="horizontal">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -337,10 +321,8 @@
                     android:layout_weight="1"
                     android:background="@drawable/bg_bento_tile"
                     android:clickable="true"
-                    android:focusable="true"
                     android:gravity="center"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="10dp">
+                    android:orientation="horizontal">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -374,7 +356,6 @@
                 android:layout_weight="1"
                 android:background="@drawable/bg_bento_tile"
                 android:clickable="true"
-                android:focusable="true"
                 android:gravity="center"
                 android:orientation="vertical">
 
@@ -402,7 +383,6 @@
                 android:layout_weight="1"
                 android:background="@drawable/bg_bento_tile"
                 android:clickable="true"
-                android:focusable="true"
                 android:gravity="center"
                 android:orientation="vertical">
 
@@ -430,7 +410,6 @@
                 android:layout_weight="1"
                 android:background="@drawable/bg_bento_tile"
                 android:clickable="true"
-                android:focusable="true"
                 android:gravity="center"
                 android:orientation="vertical">
 
@@ -497,4 +476,221 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_bento_tile"
-            
+                android:clickable="true"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:text="Enable Real Notifs"
+                android:textColor="#FF32ADE6"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnSystemShade"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_bento_tile"
+                android:clickable="true"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:text="System Shade"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+                    <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_bento_tile"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="☀️"
+                    android:textSize="18sp" />
+
+                <SeekBar
+                    android:id="@+id/seekBrightness"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="10dp"
+                    android:layout_weight="1"
+                    android:max="100"
+                    android:progress="75" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Notifications"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnNotifAccess"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_bento_tile"
+                    android:clickable="true"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp"
+                    android:text="Enable Real Notifs"
+                    android:textColor="#FF32ADE6"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnSystemShade"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_bento_tile"
+                    android:clickable="true"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp"
+                    android:text="System Shade"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="8dp"
+                android:layout_weight="1"
+                android:overScrollMode="never">
+
+                <LinearLayout
+                    android:id="@+id/llNotifications"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
+
+            <TextView
+                android:id="@+id/btnCloseQsBottom"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_bento_tile"
+                android:clickable="true"
+                android:gravity="center"
+                android:text="⌃ Swipe Up or Tap to Close ⌃"
+                android:textColor="#CCFFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- APP DRAWER -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/drawerContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/bg_drawer_sheet"
+            android:clipChildren="false"
+            android:visibility="gone">
+
+            <EditText
+                android:id="@+id/etSearch"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="16dp"
+                android:layout_marginTop="20dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/bg_search"
+                android:hint="Search apps..."
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:paddingHorizontal="16dp"
+                android:singleLine="true"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#99FFFFFF"
+                android:textSize="15sp"
+                app:layout_constraintEnd_toStartOf="@id/btnCloseDrawer"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+
+            <TextView
+                android:id="@+id/btnCloseDrawer"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginTop="20dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/bg_search"
+                android:clickable="true"
+                android:gravity="center"
+                android:text="✕"
+                android:textColor="#FFFFFF"
+                android:textSize="18sp"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+
+            <LinearLayout
+                android:id="@+id/dropZoneDrawer"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="16dp"
+                android:layout_marginTop="20dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/bg_drop_zone"
+                android:clickable="true"
+                android:elevation="20dp"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                app:layout_constraintEnd_toStartOf="@id/btnCloseDrawer"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="⬇ Drop Here to Pin on Home"
+                    android:textColor="#FF32ADE6"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvAppCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="18dp"
+                android:layout_marginTop="8dp"
+                android:text="All Apps"
+                android:textColor="#AAFFFFFF"
+                android:textSize="12sp"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/etSearch" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvApps"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_marginTop="6dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:paddingHorizontal="6dp"
+                android:paddingBottom="24dp"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/tvAppCount" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+</FrameLayout>
