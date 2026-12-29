@@ -440,14 +440,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private fun haptic(ms: Long) {
+        private fun haptic(ms: Long) {
         val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
-        } else { @Suppress("DEPRECATION") getSystemService(Context.VIBRATOR_SERVICE) as Vibrator }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) 
-
-        VibrationEffect.createOneShot(ms, 140))
-        else { @Suppress("DEPRECATION") vib.vibrate(ms) }
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            vib.vibrate(VibrationEffect.createOneShot(ms, 140))
+        } else {
+            @Suppress("DEPRECATION")
+            vib.vibrate(ms)
+        }
     }
 
     override fun onDestroy() {
