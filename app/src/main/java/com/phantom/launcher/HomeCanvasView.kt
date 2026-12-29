@@ -7,12 +7,14 @@ import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.google.android.material.card.MaterialCardView
+import kotlin.math.hypot
 
 class HomeCanvasView(context: Context) : ViewGroup(context) {
     data class CanvasItem(val app: AppInfo, var col: Int, var row: Int, val root: LinearLayout, val card: MaterialCardView)
@@ -27,6 +29,7 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
     private val padTop = dp(4f)
     private val bouncy = OvershootInterpolator(2.2f)
     private val handler = Handler(Looper.getMainLooper())
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     var onOpenApp: ((AppInfo) -> Unit)? = null
     var onHaptic: ((Long) -> Unit)? = null
@@ -35,12 +38,9 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
     private var draggingItem: CanvasItem? = null
     private var downX = 0f
     private var downY = 0f
-    private var isDragging = false
 
     private val longPressRunnable = Runnable {
         val item = pressedItem ?: return@Runnable
-        if (isDragging) return@Runnable
-        isDragging = true
         draggingItem = item
         bringChildToFront(item.root)
         item.root.animate().scaleX(1.18f).scaleY(1.18f).alpha(0.92f).setDuration(120L).setInterpolator(bouncy).start()
@@ -53,7 +53,7 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
         setWillNotDraw(false)
     }
 
-    fun isCurrentlyDragging(): Boolean = isDragging || draggingItem != null
+    fun isCurrentlyDragging(): Boolean = draggingItem != null
 
     fun cancelTouch() {
         handler.removeCallbacks(longPressRunnable)
@@ -61,7 +61,7 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
             item.root.translationX = 0f; item.root.translationY = 0f
             item.root.scaleX = 1f; item.root.scaleY = 1f; item.root.alpha = 1f
         }
-        draggingItem = null; pressedItem = null; isDragging = false
+        draggingItem = null; pressedItem = null
     }
 
     private fun dp(v: Float): Float = v * resources.displayMetrics.density
@@ -80,20 +80,13 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
             val existing = existingMap.remove(pkg)
             if (existing != null) {
                 var c = existing.col.coerceIn(0, cols - 1); var r = existing.row.coerceIn(0, rows - 1)
-                if (occupied.contains(c to r)) {
-                    val free = findFreeSlot(occupied); c = free.first; r = free.second
-                    existing.col = c; existing.row = r; savePos(pkg, c, r)
-                }
+                if (occupied.contains(c to r)) { val free = findFreeSlot(occupied); c = free.first; r = free.second; existing.col = c; existing.row = r; savePos(pkg, c, r) }
                 occupied.add(c to r); newItems.add(existing)
             } else {
                 val pos = loadPos(pkg)
                 var c = pos?.first ?: -1; var r = pos?.second ?: -1
-                if (c !in 0 until cols || r !in 0 until rows || occupied.contains(c to r)) {
-                    val free = findFreeSlot(occupied); c = free.first; r = free.second
-                }
-                occupied.add(c to r)
-                val created = createItemView(app, c, r)
-                addView(created.root); newItems.add(created); savePos(pkg, c, r)
+                if (c !in 0 until cols || r !in 0 until rows || occupied.contains(c to r)) { val free = findFreeSlot(occupied); c = free.first; r = free.second }
+                occupied.add(c to r); val created = createItemView(app, c, r); addView(created.root); newItems.add(created); savePos(pkg, c, r)
             }
         }
         for (old in existingMap.values) removeView(old.root)
@@ -108,29 +101,17 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
     fun dropFromDrawer(app: AppInfo, canvasX: Float, canvasY: Float) {
         val col = ((canvasX - padSide) / cellW.coerceAtLeast(1f)).toInt().coerceIn(0, cols - 1)
         val row = ((canvasY - padTop) / cellH.coerceAtLeast(1f)).toInt().coerceIn(0, rows - 1)
-
         val existing = items.firstOrNull { it.app.packageName == app.packageName }
         if (existing != null) {
             val occ = items.firstOrNull { it !== existing && it.col == col && it.row == row }
-            if (occ != null) {
-                val oc = existing.col; val or = existing.row
-                occ.col = oc; occ.row = or; savePos(occ.app.packageName, oc, or)
-            }
-            existing.col = col; existing.row = row; savePos(app.packageName, col, row)
-            saveAllPinned(); requestLayout()
+            if (occ != null) { val oc = existing.col; val or = existing.row; occ.col = oc; occ.row = or; savePos(occ.app.packageName, oc, or) }
+            existing.col = col; existing.row = row; savePos(app.packageName, col, row); saveAllPinned(); requestLayout()
             existing.root.post { bounceItem(existing) }; onHaptic?.invoke(20L); return
         }
-
         val occ = items.firstOrNull { it.col == col && it.row == row }
         val newItem = createItemView(app, col, row)
         addView(newItem.root); items.add(newItem)
-
-        if (occ != null) {
-            val used = items.map { it.col to it.row }.toSet()
-            val free = findFreeSlot(used)
-            occ.col = free.first; occ.row = free.second
-            savePos(occ.app.packageName, occ.col, occ.row)
-        }
+        if (occ != null) { val used = items.map { it.col to it.row }.toSet(); val free = findFreeSlot(used); occ.col = free.first; occ.row = free.second; savePos(occ.app.packageName, occ.col, occ.row) }
         savePos(app.packageName, col, row); saveAllPinned(); requestLayout()
         newItem.root.scaleX = 0.3f; newItem.root.scaleY = 0.3f
         newItem.root.animate().scaleX(1f).scaleY(1f).setDuration(320L).setInterpolator(bouncy).start()
@@ -165,29 +146,22 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val w = MeasureSpec.getSize(widthMeasureSpec)
-        val h = MeasureSpec.getSize(heightMeasureSpec)
+        val w = MeasureSpec.getSize(widthMeasureSpec); val h = MeasureSpec.getSize(heightMeasureSpec)
         cellW = ((w - padSide * 2) / cols).coerceAtLeast(dp(56f))
         val minCellH = dp(72f)
         rows = ((h - padTop) / minCellH).toInt().coerceIn(3, 5)
         cellH = ((h - padTop) / rows).coerceAtLeast(minCellH)
 
-        var changed = false
-        val used = mutableSetOf<Pair<Int, Int>>()
+        var changed = false; val used = mutableSetOf<Pair<Int, Int>>()
         for (item in items) {
             var c = item.col.coerceIn(0, cols - 1); var r = item.row.coerceIn(0, rows - 1)
             if (used.contains(c to r)) { val free = findFreeSlot(used); c = free.first; r = free.second }
-            if (c != item.col || r != item.row) {
-                item.col = c; item.row = r; savePos(item.app.packageName, c, r); changed = true
-            }
+            if (c != item.col || r != item.row) { item.col = c; item.row = r; savePos(item.app.packageName, c, r); changed = true }
             used.add(c to r)
         }
         if (changed) saveAllPinned()
-
         val cw = cellW.toInt(); val ch = cellH.toInt()
-        for (i in 0 until childCount) {
-            getChildAt(i).measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY))
-        }
+        for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY))
         setMeasuredDimension(w, h)
     }
 
@@ -195,8 +169,7 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
         for (item in items) {
             val x = (padSide + item.col * cellW).toInt()
             val y = (padTop + item.row * cellH).toInt()
-            val v = item.root
-            v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight)
+            item.root.layout(x, y, x + item.root.measuredWidth, y + item.root.measuredHeight)
         }
     }
 
@@ -206,15 +179,22 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
                 handler.removeCallbacks(longPressRunnable)
-                downX = event.x; downY = event.y; isDragging = false; draggingItem = null
+                downX = event.x; downY = event.y; draggingItem = null
                 pressedItem = findItemAt(event.x, event.y)
-                pressedItem?.let { handler.postDelayed(longPressRunnable, 230L) }
+                pressedItem?.let { handler.postDelayed(longPressRunnable, 240L) }
             }
             MotionEvent.ACTION_MOVE -> {
                 val item = draggingItem
                 if (item != null) {
                     item.root.translationX = event.x - downX
                     item.root.translationY = event.y - downY
+                } else {
+                    // 🔥 Swipe karte hi long-press cancel
+                    val dist = hypot((event.x - downX).toDouble(), (event.y - downY).toDouble())
+                    if (dist > touchSlop) {
+                        handler.removeCallbacks(longPressRunnable)
+                        pressedItem = null
+                    }
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -226,14 +206,13 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
                         dragged.root.translationX = 0f; dragged.root.translationY = 0f
                         dragged.root.scaleX = 1f; dragged.root.scaleY = 1f; dragged.root.alpha = 1f
                     }
-                    draggingItem = null
                 } else {
                     val tapped = pressedItem
-                    if (event.action == MotionEvent.ACTION_UP && tapped != null && !isDragging) {
+                    if (event.action == MotionEvent.ACTION_UP && tapped != null) {
                         bounceItem(tapped); onOpenApp?.invoke(tapped.app)
                     }
                 }
-                pressedItem = null; isDragging = false
+                draggingItem = null; pressedItem = null
             }
         }
         return true
@@ -244,17 +223,13 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
         val centerY = item.root.top + (upY - downY) + item.root.height / 2f
         item.root.translationX = 0f; item.root.translationY = 0f
         item.root.scaleX = 1f; item.root.scaleY = 1f; item.root.alpha = 1f
-
         if (centerY < -30f || centerY > height + 30f) {
             items.remove(item); removeView(item.root); saveAllPinned(); onHaptic?.invoke(20L); requestLayout(); return
         }
         val newCol = ((centerX - padSide) / cellW.coerceAtLeast(1f)).toInt().coerceIn(0, cols - 1)
         val newRow = ((centerY - padTop) / cellH.coerceAtLeast(1f)).toInt().coerceIn(0, rows - 1)
         val occ = items.firstOrNull { it !== item && it.col == newCol && it.row == newRow }
-        if (occ != null) {
-            val oldCol = item.col; val oldRow = item.row
-            occ.col = oldCol; occ.row = oldRow; savePos(occ.app.packageName, oldCol, oldRow)
-        }
+        if (occ != null) { val oldCol = item.col; val oldRow = item.row; occ.col = oldCol; occ.row = oldRow; savePos(occ.app.packageName, oldCol, oldRow) }
         item.col = newCol; item.row = newRow; savePos(item.app.packageName, newCol, newRow); saveAllPinned()
         requestLayout(); item.root.post { bounceItem(item) }; onHaptic?.invoke(18L)
     }
