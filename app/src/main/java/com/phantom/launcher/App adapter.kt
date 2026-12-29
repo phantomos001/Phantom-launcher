@@ -1,9 +1,14 @@
 package com.phantom.launcher
 
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.animation.OvershootInterpolator
+import android.view.animation.PathInterpolator
 import androidx.recyclerview.widget.RecyclerView
 import com.phantom.launcher.databinding.ItemAppBinding
 
@@ -12,49 +17,72 @@ class AppAdapter(
     private val onAppClick: (AppInfo) -> Unit,
     private val onStartDrag: (AppInfo, View) -> Unit
 ) : RecyclerView.Adapter<AppAdapter.VH>() {
-    private val bouncy = OvershootInterpolator(2.0f)
-    private var animateEntrance = false
+    private val softSpring = PathInterpolator(0.34f, 1.56f, 0.64f, 1f)
+    private val bouncy = OvershootInterpolator(1.3f)
 
     class VH(val binding: ItemAppBinding) : RecyclerView.ViewHolder(binding.root)
+
+    private fun dp(v: Float, vh: RecyclerView.ViewHolder): Float =
+        v * vh.itemView.context.resources.displayMetrics.density
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         parent.clipChildren = false
         return VH(ItemAppBinding.inflate(LayoutInflater.from(parent.context), parent, false))
     }
 
-    fun playEntrance() { animateEntrance = true; notifyItemRangeChanged(0, itemCount) }
-
     override fun onBindViewHolder(h: VH, position: Int) {
         val app = apps[position]
-        h.binding.ivAppIcon.setImageDrawable(app.icon)
-        h.binding.tvAppLabel.text = app.label
-        val root = h.binding.root
         val card = h.binding.iconCard
-        root.animate().cancel(); card.animate().cancel()
-        if (animateEntrance) {
-            root.alpha = 0f; root.scaleX = 0.78f; root.scaleY = 0.78f; root.translationY = 22f
-            root.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
-                .setStartDelay((position % 10) * 16L).setDuration(280L).setInterpolator(bouncy).start()
-        } else {
-            root.alpha = 1f; root.scaleX = 1f; root.scaleY = 1f; root.translationY = 0f
+        val iv = h.binding.ivAppIcon
+        h.binding.tvAppLabel.text = app.label
+
+        card.setCardBackgroundColor(Color.TRANSPARENT)
+        card.strokeWidth = 0
+        card.cardElevation = 0f
+        card.radius = dp(18f, h)
+        card.clipToOutline = true
+        val r = dp(18f, h)
+        card.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, r)
+            }
         }
+
+        iv.setImageDrawable(app.icon)
+        val adaptive = app.icon is AdaptiveIconDrawable
+        iv.scaleX = if (adaptive) 1.38f else 1f
+        iv.scaleY = if (adaptive) 1.38f else 1f
+
         card.setOnClickListener { v ->
-            v.animate().scaleX(0.82f).scaleY(0.82f).setDuration(60L).withEndAction {
-                v.animate().scaleX(1f).scaleY(1f).setDuration(230L).setInterpolator(bouncy).start()
-                onAppClick(app)
-            }.start()
+            v.animate().cancel()
+            v.animate().scaleX(0.90f).scaleY(0.90f).setDuration(90L)
+                .withEndAction {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(210L).setInterpolator(softSpring).start()
+                    onAppClick(app)
+                }.start()
         }
+
         card.setOnLongClickListener { v ->
-            v.animate().scaleX(1.15f).scaleY(1.15f).rotation(-2f).setDuration(110L).setInterpolator(bouncy).withEndAction {
-                v.animate().scaleX(1f).scaleY(1f).rotation(0f).setStartDelay(120L).setDuration(180L).start()
-            }.start()
+            v.animate().cancel()
+            v.animate().scaleX(1.10f).scaleY(1.10f).alpha(0.92f)
+                .setDuration(130L).setInterpolator(bouncy)
+                .withEndAction {
+                    v.animate().scaleX(1f).scaleY(1f).alpha(1f)
+                        .setStartDelay(120L).setDuration(180L).setInterpolator(bouncy).start()
+                }.start()
             onStartDrag(app, v)
             true
         }
     }
 
     override fun getItemCount() = apps.size
+
     fun updateList(newList: List<AppInfo>, withEntrance: Boolean = false) {
-        apps = newList; animateEntrance = withEntrance; notifyDataSetChanged()
+        apps = newList
+        notifyDataSetChanged()
+    }
+
+    fun playEntrance() {
+        // entrance handled by container to avoid flicker on fast swipe
     }
 }
