@@ -1,5 +1,7 @@
 package com.phantom.launcher
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -35,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     private var isDarkPowerOn = false
     private var isDrawerOpen = false
     private var touchStartY = 0f
+    private var pulseAnimator: ObjectAnimator? = null
 
     private val timeRunnable = object : Runnable {
         override fun run() {
@@ -75,7 +78,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding.rvApps.layoutManager = GridLayoutManager(this, 4)
         binding.rvApps.adapter = appAdapter
-        binding.rvApps.itemAnimator?.addDuration = 180
+        binding.rvApps.itemAnimator?.addDuration = 180L
 
         binding.btnCloseDrawer.setOnClickListener { closeDrawer() }
 
@@ -171,7 +174,9 @@ class MainActivity : AppCompatActivity() {
             } else {
                 binding.btnDarkPower.text = "DARK POWER MODE"
                 binding.tvPowerBanner.visibility = View.GONE
-                binding.powerOverlay.animate().cancel()
+                pulseAnimator?.cancel()
+                pulseAnimator = null
+                binding.powerOverlay.alpha = 1f
                 binding.powerOverlay.setBackgroundColor(Color.TRANSPARENT)
                 triggerShortHaptic(40L)
             }
@@ -188,14 +193,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startPowerPulse() {
+        pulseAnimator?.cancel()
         binding.powerOverlay.setBackgroundColor(Color.argb(45, 255, 59, 48))
         binding.powerOverlay.alpha = 0.4f
-        binding.powerOverlay.animate()
-            .alpha(1f)
-            .setDuration(550)
-            .setRepeatMode(android.view.animation.Animation.REVERSE)
-            .setRepeatCount(android.view.animation.Animation.INFINITE)
-            .start()
+
+        pulseAnimator = ObjectAnimator.ofFloat(
+            binding.powerOverlay,
+            View.ALPHA,
+            0.4f,
+            1f
+        ).apply {
+            duration = 550L
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+            start()
+        }
     }
 
     private fun openDrawer() {
@@ -322,6 +334,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         handler.removeCallbacks(timeRunnable)
+        pulseAnimator?.cancel()
     }
 
     @Deprecated("Deprecated in Java")
