@@ -165,16 +165,6 @@ class MainActivity : AppCompatActivity() {
         if (isDrawerOpen) snapDrawerClosed()
     }
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-    if (ev.action == MotionEvent.ACTION_DOWN) {
-        if (drawerDragActive) {
-            drawerDragActive = false
-            b.drawerContainer.animate().cancel()
-            b.drawerContainer.animate().translationY(0f).setDuration(180L).start()
-        }
-        if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
-            homeCanvas.cancelTouch()
-        }
-    }
     if (drawerDragActive) return super.dispatchTouchEvent(ev)
     if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
         return super.dispatchTouchEvent(ev)
@@ -182,13 +172,23 @@ class MainActivity : AppCompatActivity() {
 
     when (ev.action) {
         MotionEvent.ACTION_DOWN -> {
+            if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
+                homeCanvas.cancelTouch()
+            }
             startX = ev.x; startY = ev.y
             downTime = SystemClock.uptimeMillis(); swipeMode = 0
         }
         MotionEvent.ACTION_MOVE -> {
-            // Agar Home icon pe ungli hai to Drawer swipe block karo
+            // Agar Home icon pe hold ho raha hai to Drawer block karo
             if (::homeCanvas.isInitialized && homeCanvas.isPressing()) {
-                return super.dispatchTouchEvent(ev)
+                val dyNow = ev.y - startY
+                val dxNow = ev.x - startX
+                // Sirf fast swipe up (>110dp) pe Drawer allow karo
+                if (dyNow < -dp(110).toFloat() && abs(dyNow) > abs(dxNow) * 1.2f) {
+                    homeCanvas.cancelTouch()
+                } else {
+                    return super.dispatchTouchEvent(ev)
+                }
             }
             val dx = ev.x - startX; val dy = ev.y - startY
             if (swipeMode == 0) {
@@ -428,7 +428,7 @@ private fun fillNotifications() {
     if (count == 0) {
         addNotifCard("Phantom Control Center", "Pull down anytime for Realme-style quick toggles & brightness.")
         addNotifCard("Battery & System", "ColorOS smooth mode active • $batteryPct% remaining")
-        addNotifCard("Tip: Hold 1.5s on Home icon", "Drag & drop ya menu ke liye icon ko 1.5 second hold karo.")
+        addNotifCard("Tip: Hold 1.5s on Home icon", "Menu ya drag & drop ke liye 1.5 second hold karo.")
     }
 }
 
@@ -445,8 +445,8 @@ private fun addNotifCard(title: String, body: String) {
     private fun setDockIcon(iv: ImageView, drawable: Drawable) {
         iv.setImageDrawable(drawable)
         val adaptive = drawable is AdaptiveIconDrawable
-        iv.scaleX = if (adaptive) 1.38f else 1f
-        iv.scaleY = if (adaptive) 1.38f else 1f
+        iv.scaleX = if (adaptive) 1.15f else 1f
+        iv.scaleY = if (adaptive) 1.15f else 1f
     }
 
     private fun resolveBrowser(): Drawable {
