@@ -2,6 +2,8 @@ package com.phantom.launcher
 
 import android.content.Context
 import android.content.Intent
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -11,6 +13,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.MediaStore
+import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.MotionEvent
@@ -30,13 +33,18 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var appAdapter: AppAdapter
+    private lateinit var homeAppAdapter: HomeAppAdapter
+
     private val handler = Handler(Looper.getMainLooper())
     private var allApps: List<AppInfo> = emptyList()
+    private var pinnedPackages: MutableList<String> = mutableListOf()
+
     private var isDrawerOpen = false
+    private var isQsOpen = false
+    private var isTorchOn = false
 
     private var gestureStartX = 0f
     private var gestureStartY = 0f
-    private var isSwiping = false
 
     private val spring = OvershootInterpolator(1.15f)
     private val smooth = DecelerateInterpolator(1.6f)
@@ -55,8 +63,11 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        loadPinnedPackages()
         setupDrawer()
+        setupHomeGrid()
         setupDock()
+        setupQuickSettings()
         loadInstalledApps()
         playEntranceAnimations()
 
@@ -64,9 +75,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun playEntranceAnimations() {
-        // Clock widget drops in with spring
         binding.clockCard.alpha = 0f
-        binding.clockCard.translationY = -50f
+        binding.clockCard.translationY = -45f
         binding.clockCard.scaleX = 0.9f
         binding.clockCard.scaleY = 0.9f
         binding.clockCard.animate()
@@ -74,44 +84,28 @@ class MainActivity : AppCompatActivity() {
             .translationY(0f)
             .scaleX(1f)
             .scaleY(1f)
-            .setStartDelay(80L)
-            .setDuration(450L)
-            .setInterpolator(spring)
-            .start()
-
-        // Dock rises up
-        binding.llDock.alpha = 0f
-        binding.llDock.translationY = 90f
-        binding.llDock.animate()
-            .alpha(1f)
-            .translationY(0f)
-            .setStartDelay(160L)
+            .setStartDelay(60L)
             .setDuration(420L)
             .setInterpolator(spring)
             .start()
 
-        // Swipe hint gentle pulse
-        binding.tvSwipeHint.animate()
-            .alpha(0.4f)
-            .setStartDelay(700L)
-            .setDuration(900L)
-            .setInterpolator(DecelerateInterpolator())
+        binding.llDock.alpha = 0f
+        binding.llDock.translationY = 80f
+        binding.llDock.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setStartDelay(140L)
+            .setDuration(400L)
+            .setInterpolator(spring)
             .start()
     }
 
+    // Swipe UP -> App Drawer | Swipe DOWN -> Quick Settings
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.action) {
             MotionEvent.ACTION_DOWN -> {
                 gestureStartX = ev.x
                 gestureStartY = ev.y
-                isSwiping = false
-            }
-            MotionEvent.ACTION_MOVE -> {
-                val dx = ev.x - gestureStartX
-                val dy = ev.y - gestureStartY
-                if (abs(dy) > 60f && abs(dy) > abs(dx)) {
-                    isSwiping = true
-                }
             }
             MotionEvent.ACTION_UP -> {
                 val dx = ev.x - gestureStartX
@@ -119,35 +113,60 @@ class MainActivity : AppCompatActivity() {
                 val absDx = abs(dx)
                 val absDy = abs(dy)
 
-                if (absDy > absDx && absDy > 95f) {
-                    if (!isDrawerOpen && dy < -95f) {
-                        openDrawer()
-                        isSwiping = false
+                if (absDy > absDx && absDy > 90f) {
+                    // Swipe DOWN from top / home -> Quick Settings
+                    if (!isQsOpen && !isDrawerOpen && dy > 90f) {
+                        openQuickSettings()
                         return true
-                    } else if (isDrawerOpen && dy > 95f) {
+                    }
+                    if (isQsOpen && dy < -80f) {
+                        closeQuickSettings()
+                        return true
+                    }
+
+                    // Swipe UP -> App Drawer
+                    if (!isDrawerOpen && !isQsOpen && dy < -90f) {
+                        openDrawer()
+                        return true
+                    }
+                    if (isDrawerOpen && dy > 90f) {
                         if (!binding.rvApps.canScrollVertically(-1)) {
                             closeDrawer()
-                            isSwiping = false
                             return true
                         }
                     }
                 }
-
-                if (isSwiping) {
-                    isSwiping = false
-                    return true
-                }
             }
-            MotionEvent.ACTION_CANCEL -> isSwiping = false
         }
         return super.dispatchTouchEvent(ev)
     }
 
-    private fun setupDrawer() {
-        appAdapter = AppAdapter(emptyList()) { app ->
-            triggerSoftHaptic(14L)
-            launchAppByPackage(app.packageName)
+    private fun loadPinnedPackages() {
+        val prefs = getSharedPreferences("phantom_prefs", Context.MODE_PRIVATE)
+        val saved = prefs.getStringSet("pinned_apps", null)
+        pinnedPackages = if (saved != null) {
+            saved.toMutableList()
+        } else {
+            mutableListOf()
         }
+    }
+
+    private fun savePinnedPackages() {
+        val prefs = getSharedPreferences("phantom_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putStringSet("pinned_apps", pinnedPackages.toSet()).apply()
+    }
+
+    private fun setupDrawer() {
+        appAdapter = AppAdapter(
+            emptyList(),
+            onAppClick = { app ->
+                triggerSoftHaptic(14L)
+                launchAppByPackage(app.packageName)
+            },
+            onAppLongClick = { app ->
+                togglePinApp(app)
+            }
+        )
         binding.rvApps.layoutManager = GridLayoutManager(this, 4)
         binding.rvApps.adapter = appAdapter
         binding.rvApps.itemAnimator?.addDuration = 180L
@@ -164,6 +183,195 @@ class MainActivity : AppCompatActivity() {
             }
             override fun afterTextChanged(s: Editable?) {}
         })
+    }
+
+    private fun setupHomeGrid() {
+        homeAppAdapter = HomeAppAdapter(emptyList()) { app ->
+            triggerSoftHaptic(14L)
+            launchAppByPackage(app.packageName)
+        }
+        binding.rvHomeApps.layoutManager = GridLayoutManager(this, 4)
+        binding.rvHomeApps.adapter = homeAppAdapter
+        binding.rvHomeApps.itemAnimator?.addDuration = 180L
+    }
+
+    private fun togglePinApp(app: AppInfo) {
+        triggerSoftHaptic(22L)
+        if (pinnedPackages.contains(app.packageName)) {
+            pinnedPackages.remove(app.packageName)
+            Toast.makeText(this, "${app.label} removed from Home", Toast.LENGTH_SHORT).show()
+        } else {
+            pinnedPackages.add(app.packageName)
+            Toast.makeText(this, "${app.label} added to Home Screen", Toast.LENGTH_SHORT).show()
+        }
+        savePinnedPackages()
+        refreshHomeApps()
+    }
+
+    private fun refreshHomeApps() {
+        val pkgSet = pinnedPackages.toSet()
+        val homeList = if (pkgSet.isNotEmpty()) {
+            allApps.filter { pkgSet.contains(it.packageName) }
+        } else {
+            allApps.take(8) // Default top 8 apps
+        }
+        homeAppAdapter.updateList(homeList)
+    }
+
+    private fun setupQuickSettings() {
+        binding.btnCloseQs.setOnClickListener {
+            triggerSoftHaptic(14L)
+            closeQuickSettings()
+        }
+
+        // Real Flashlight Toggle
+        binding.tileFlashlight.setOnClickListener {
+            bounceTile(it)
+            toggleFlashlight()
+        }
+
+        // Wi-Fi Panel
+        binding.tileWifi.setOnClickListener {
+            bounceTile(it)
+            openSystemIntent(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    Intent(Settings.Panel.ACTION_WIFI)
+                } else {
+                    Intent(Settings.ACTION_WIFI_SETTINGS)
+                },
+                "Wi-Fi panel unavailable"
+            )
+        }
+
+        // Bluetooth Settings
+        binding.tileBluetooth.setOnClickListener {
+            bounceTile(it)
+            openSystemIntent(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "Bluetooth unavailable")
+        }
+
+        // Sound Settings
+        binding.tileSound.setOnClickListener {
+            bounceTile(it)
+            openSystemIntent(Intent(Settings.ACTION_SOUND_SETTINGS), "Sound settings unavailable")
+        }
+
+        // Notification Listener Settings
+        binding.tileNotifications.setOnClickListener {
+            bounceTile(it)
+            openSystemIntent(
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+                "Notification settings unavailable"
+            )
+        }
+
+        // Device Settings
+        binding.tileSettings.setOnClickListener {
+            bounceTile(it)
+            openSystemIntent(Intent(Settings.ACTION_SETTINGS), "Settings unavailable")
+        }
+
+        // Native Notification Shade
+        binding.btnSystemShade.setOnClickListener {
+            bounceTile(it)
+            expandNativeStatusBar()
+        }
+    }
+
+    private fun bounceTile(view: View) {
+        view.animate()
+            .scaleX(0.90f)
+            .scaleY(0.90f)
+            .setDuration(65L)
+            .withEndAction {
+                view.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(180L)
+                    .setInterpolator(spring)
+                    .start()
+            }
+            .start()
+        triggerSoftHaptic(14L)
+    }
+
+    private fun toggleFlashlight() {
+        try {
+            val cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val cameraId = cameraManager.cameraIdList.firstOrNull { id ->
+                val chars = cameraManager.getCameraCharacteristics(id)
+                chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: return
+
+            isTorchOn = !isTorchOn
+            cameraManager.setTorchMode(cameraId, isTorchOn)
+
+            binding.tileFlashlight.setBackgroundResource(
+                if (isTorchOn) R.drawable.bg_qs_tile_active else R.drawable.bg_qs_tile
+            )
+        } catch (_: Exception) {
+            Toast.makeText(this, "Flashlight unavailable", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun expandNativeStatusBar() {
+        try {
+            val service = getSystemService(Context.STATUS_BAR_SERVICE)
+            val method = service.javaClass.getMethod("expandNotificationsPanel")
+            method.invoke(service)
+            closeQuickSettings()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Pull down from status bar", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun openQuickSettings() {
+        if (isQsOpen) return
+        isQsOpen = true
+        binding.qsContainer.visibility = View.VISIBLE
+        binding.qsContainer.alpha = 0f
+        binding.qsContainer.translationY = -binding.qsContainer.height.toFloat().coerceAtLeast(320f)
+
+        binding.qsContainer.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(280L)
+            .setInterpolator(spring)
+            .start()
+
+        binding.homeContainer.animate()
+            .scaleX(0.94f)
+            .scaleY(0.94f)
+            .alpha(0.6f)
+            .setDuration(260L)
+            .setInterpolator(smooth)
+            .start()
+
+        triggerSoftHaptic(18L)
+    }
+
+    private fun closeQuickSettings() {
+        if (!isQsOpen) return
+        isQsOpen = false
+
+        binding.qsContainer.animate()
+            .alpha(0f)
+            .translationY(-binding.qsContainer.height.toFloat().coerceAtLeast(320f))
+            .setDuration(220L)
+            .setInterpolator(smooth)
+            .withEndAction {
+                binding.qsContainer.visibility = View.GONE
+            }
+            .start()
+
+        binding.homeContainer.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .alpha(1f)
+            .setDuration(240L)
+            .setInterpolator(spring)
+            .start()
+
+        triggerSoftHaptic(12L)
     }
 
     private fun setupDock() {
@@ -205,7 +413,6 @@ class MainActivity : AppCompatActivity() {
             .setInterpolator(smooth)
             .start()
 
-        // iOS / ColorOS parallax home scale-down
         binding.homeContainer.animate()
             .scaleX(0.90f)
             .scaleY(0.90f)
@@ -215,7 +422,6 @@ class MainActivity : AppCompatActivity() {
             .setInterpolator(smooth)
             .start()
 
-        // Re-trigger staggered app grid entrance
         appAdapter.updateList(appAdapterApps())
         triggerSoftHaptic(18L)
     }
@@ -268,6 +474,7 @@ class MainActivity : AppCompatActivity() {
 
         allApps = list.sortedBy { it.label.lowercase() }
         appAdapter.updateList(allApps)
+        refreshHomeApps()
         binding.tvAppCount.text = "${allApps.size} Apps installed"
     }
 
@@ -291,6 +498,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launchSafeIntent(intent: Intent, errorMsg: String) {
+        openSystemIntent(intent, errorMsg)
+    }
+
+    private fun openSystemIntent(intent: Intent, errorMsg: String) {
         try {
             startActivity(intent)
         } catch (_: Exception) {
@@ -338,12 +549,20 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         handler.removeCallbacks(timeRunnable)
+        if (isTorchOn) {
+            try {
+                val cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                val id = cameraManager.cameraIdList.firstOrNull() ?: return
+                cameraManager.setTorchMode(id, false)
+            } catch (_: Exception) {}
+        }
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (isDrawerOpen) {
-            closeDrawer()
+        when {
+            isQsOpen -> closeQuickSettings()
+            isDrawerOpen -> closeDrawer()
         }
     }
 }
