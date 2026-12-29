@@ -2,9 +2,8 @@ package com.phantom.launcher
 
 import android.content.*
 import android.graphics.Color
-import android.graphics.Outline
-import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.net.Uri
@@ -17,11 +16,11 @@ import android.view.DragEvent
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.view.animation.PathInterpolator
 import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -35,8 +34,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
-import android.graphics.drawable.GradientDrawable
-import android.widget.FrameLayout
 
 class MainActivity : AppCompatActivity() {
     private lateinit var b: ActivityMainBinding
@@ -56,6 +53,7 @@ class MainActivity : AppCompatActivity() {
     private var dropHandled = false
     private var batteryPct = 85
     private var browserPkg: String? = null
+    private var contextMenuView: FrameLayout? = null
 
     private val iosEase = PathInterpolator(0.22f, 1f, 0.36f, 1f)
     private val softSpring = PathInterpolator(0.34f, 1.56f, 0.64f, 1f)
@@ -105,6 +103,8 @@ class MainActivity : AppCompatActivity() {
         b.homeContainer.addView(homeCanvas, lp)
         homeCanvas.onOpenApp = { app -> haptic(12L); launchPkg(app.packageName) }
         homeCanvas.onHaptic = { ms -> haptic(ms) }
+        homeCanvas.onRequestContextMenu = { app -> showAppContextMenu(app) }
+        homeCanvas.onDismissContextMenu = { dismissAppContextMenu() }
     }
 
     private fun setupHomeDragReceiver() {
@@ -137,34 +137,46 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
     private fun animateEntrance() {
-    b.clockCard.alpha = 0f; b.clockCard.scaleX = 0.94f; b.clockCard.scaleY = 0.94f; b.clockCard.translationY = -16f
-    b.clockCard.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(420L).setInterpolator(iosEase).start()
-    b.llDock.alpha = 0f; b.llDock.translationY = 30f
-    b.llDock.animate().alpha(1f).translationY(0f).setStartDelay(80L).setDuration(380L).setInterpolator(iosEase).start()
-    for (i in 0 until b.llDock.childCount) {
-        val c = b.llDock.getChildAt(i)
-        c.alpha = 0f; c.scaleX = 0.9f; c.scaleY = 0.9f; c.translationY = 14f
-        c.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
-            .setStartDelay(140L + i * 28L).setDuration(320L).setInterpolator(softSpring).start()
+        b.clockCard.alpha = 0f; b.clockCard.scaleX = 0.94f; b.clockCard.scaleY = 0.94f; b.clockCard.translationY = -16f
+        b.clockCard.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(420L).setInterpolator(iosEase).start()
+        b.llDock.alpha = 0f; b.llDock.translationY = 30f
+        b.llDock.animate().alpha(1f).translationY(0f).setStartDelay(80L).setDuration(380L).setInterpolator(iosEase).start()
+        for (i in 0 until b.llDock.childCount) {
+            val c = b.llDock.getChildAt(i)
+            c.alpha = 0f; c.scaleX = 0.9f; c.scaleY = 0.9f; c.translationY = 14f
+            c.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                .setStartDelay(140L + i * 28L).setDuration(320L).setInterpolator(softSpring).start()
+        }
+        b.tvHomeHint.alpha = 0f
+        b.tvHomeHint.animate().alpha(0.8f).setStartDelay(520L).setDuration(400L).setInterpolator(iosEase).start()
     }
-    b.tvHomeHint.alpha = 0f
-    b.tvHomeHint.animate().alpha(0.8f).setStartDelay(520L).setDuration(400L).setInterpolator(iosEase).start()
-}
 
-private fun drawerHeight(): Float =
-    if (b.drawerContainer.height > 0) b.drawerContainer.height.toFloat()
-    else resources.displayMetrics.heightPixels.toFloat()
+    private fun drawerHeight(): Float =
+        if (b.drawerContainer.height > 0) b.drawerContainer.height.toFloat()
+        else resources.displayMetrics.heightPixels.toFloat()
 
-override fun onNewIntent(intent: Intent?) {
-    super.onNewIntent(intent)
-    if (isQsOpen) closeQs()
-    if (isDrawerOpen) snapDrawerClosed()
-}
-
-override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        dismissAppContextMenu()
+        if (isQsOpen) closeQs()
+        if (isDrawerOpen) snapDrawerClosed()
+    }
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+    if (ev.action == MotionEvent.ACTION_DOWN) {
+        if (drawerDragActive) {
+            drawerDragActive = false
+            b.drawerContainer.animate().cancel()
+            b.drawerContainer.animate().translationY(0f).setDuration(180L).start()
+        }
+        if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
+            homeCanvas.cancelTouch()
+        }
+    }
     if (drawerDragActive) return super.dispatchTouchEvent(ev)
     if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) return super.dispatchTouchEvent(ev)
+
     when (ev.action) {
         MotionEvent.ACTION_DOWN -> {
             startX = ev.x; startY = ev.y
@@ -174,6 +186,7 @@ override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
             val dx = ev.x - startX; val dy = ev.y - startY
             if (swipeMode == 0) {
                 if (!isDrawerOpen && !isQsOpen && dy < -20f && abs(dy) > abs(dx) * 1.1f) {
+                    dismissAppContextMenu()
                     swipeMode = 1; beginDrawerSwipeOpen()
                 } else if (isDrawerOpen && dy > 20f && abs(dy) > abs(dx) * 1.1f && !b.rvApps.canScrollVertically(-1)) {
                     swipeMode = 2
@@ -254,6 +267,7 @@ private fun updateDrawerCloseSwipe(dy: Float) {
     b.rvApps.alpha = 1f - 0.5f * p
     b.rvApps.translationY = dp(20).toFloat() * p
 }
+
 private fun snapDrawerOpen() {
     val wasClosed = !isDrawerOpen; isDrawerOpen = true
     b.drawerContainer.animate().cancel(); b.homeContainer.animate().cancel()
@@ -314,6 +328,7 @@ private fun startDrawerDrag(app: AppInfo, view: View) {
 
 private fun openDrawer() {
     if (isDrawerOpen) return
+    dismissAppContextMenu()
     if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
     hideKeyboard(); b.etSearch.clearFocus(); b.rvApps.scrollToPosition(0)
     b.drawerContainer.animate().cancel(); b.drawerContainer.visibility = View.VISIBLE
@@ -359,6 +374,7 @@ private fun currentDrawerList(): List<AppInfo> {
 
     private fun openQs() {
         if (isQsOpen) return
+        dismissAppContextMenu()
         if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
         isQsOpen = true; fillNotifications()
         val h = resources.displayMetrics.heightPixels.toFloat()
@@ -404,7 +420,7 @@ private fun currentDrawerList(): List<AppInfo> {
         if (count == 0) {
             addNotifCard("Phantom Control Center", "Pull down anytime for Realme-style quick toggles & brightness.")
             addNotifCard("Battery & System", "ColorOS smooth mode active • $batteryPct% remaining")
-            addNotifCard("Tip: Free Placement", "Drawer se app drag karke Home pe kahin bhi drop karo.")
+            addNotifCard("Tip: Hold 2s on Home icon", "App Info, Remove from Home ya drag ke liye 2 sec hold karo.")
         }
     }
 
@@ -421,17 +437,9 @@ private fun currentDrawerList(): List<AppInfo> {
 
     private fun setDockIcon(iv: ImageView, drawable: Drawable) {
         iv.setImageDrawable(drawable)
-        val adaptive = drawable is AdaptiveIconDrawable
+        val adaptive = drawable is android.graphics.drawable.AdaptiveIconDrawable
         iv.scaleX = if (adaptive) 1.38f else 1f
         iv.scaleY = if (adaptive) 1.38f else 1f
-        iv.clipToOutline = true
-        val r = dp(16).toFloat()
-        iv.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height, r)
-            }
-        }
-        iv.invalidateOutline()
     }
 
     private fun resolveBrowser(): Drawable {
@@ -529,6 +537,7 @@ private fun currentDrawerList(): List<AppInfo> {
     }
 
     private fun launchPkg(pkg: String) {
+        dismissAppContextMenu()
         if (isDrawerOpen) {
             isDrawerOpen = false; b.drawerContainer.animate().cancel()
             b.drawerContainer.visibility = View.GONE
@@ -555,6 +564,140 @@ private fun currentDrawerList(): List<AppInfo> {
         haptic(10L)
     }
 
+    // 🔥 2-Second Hold Context Menu (ColorOS/iOS Style)
+    private fun showAppContextMenu(app: AppInfo) {
+        dismissAppContextMenu()
+        val overlay = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(0x77000000)
+            isClickable = true
+            setOnClickListener {
+                homeCanvas.dismissContextMenuState()
+                dismissAppContextMenu()
+            }
+        }
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(16))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(28).toFloat()
+                setColor(0xF213131C.toInt())
+                setStroke(dp(1), 0x44FFFFFF)
+            }
+            elevation = dp(18).toFloat()
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val iconIv = ImageView(this).apply {
+            setImageDrawable(app.icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
+        }
+        val nameTv = TextView(this).apply {
+            text = app.label
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(dp(14), 0, 0, 0)
+        }
+        header.addView(iconIv)
+        header.addView(nameTv)
+        card.addView(header)
+
+        card.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(12))
+        })
+
+        fun addOption(label: String, emoji: String, color: Int, onClick: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(14), dp(12), dp(14))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(16).toFloat()
+                    setColor(0x1FFFFFFF)
+                }
+                isClickable = true
+                setOnClickListener {
+                    haptic(14L)
+                    onClick()
+                }
+            }
+            row.addView(TextView(this).apply { text = emoji; textSize = 18f })
+            row.addView(TextView(this).apply {
+                text = "   $label"
+                setTextColor(color)
+                textSize = 14.5f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            row.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+            card.addView(row)
+        }
+
+        addOption("Open App", "📱", Color.WHITE) {
+            homeCanvas.dismissContextMenuState()
+            dismissAppContextMenu()
+            launchPkg(app.packageName)
+        }
+        addOption("App Info", "ℹ️", Color.WHITE) {
+            homeCanvas.dismissContextMenuState()
+            dismissAppContextMenu()
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")))
+            } catch (_: Exception) {
+                Toast.makeText(this, "App info unavailable", Toast.LENGTH_SHORT).show()
+            }
+        }
+        addOption("Remove from Home Screen", "🗑️", 0xFFFF6B6B.toInt()) {
+            homeCanvas.dismissContextMenuState()
+            dismissAppContextMenu()
+            homeCanvas.removeAppFromHome(app.packageName)
+            Toast.makeText(this, "${app.label} removed from Home", Toast.LENGTH_SHORT).show()
+        }
+
+        card.addView(TextView(this).apply {
+            text = "Hold & drag icon to move position"
+            setTextColor(0x88FFFFFF.toInt())
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, dp(2))
+        })
+
+        val lp = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            gravity = Gravity.BOTTOM
+            leftMargin = dp(16); rightMargin = dp(16); bottomMargin = dp(34)
+        }
+        overlay.addView(card, lp)
+
+        b.root.addView(overlay)
+        contextMenuView = overlay
+
+        card.alpha = 0f; card.translationY = 120f; card.scaleX = 0.92f; card.scaleY = 0.92f
+        card.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+            .setDuration(260L).setInterpolator(iosEase).start()
+    }
+
+    private fun dismissAppContextMenu() {
+        val v = contextMenuView ?: return
+        contextMenuView = null
+        v.animate().alpha(0f).setDuration(160L).withEndAction {
+            try { b.root.removeView(v) } catch (_: Exception) {}
+        }.start()
+    }
+
     private fun hideKeyboard() {
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(b.root.windowToken, 0)
     }
@@ -572,6 +715,7 @@ private fun currentDrawerList(): List<AppInfo> {
     override fun onDestroy() {
         super.onDestroy()
         handler.removeCallbacks(ticker)
+        dismissAppContextMenu()
         try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
         if (isTorchOn) try {
             val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -581,6 +725,10 @@ private fun currentDrawerList(): List<AppInfo> {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (isQsOpen) closeQs() else if (isDrawerOpen) closeDrawer()
+        if (contextMenuView != null) {
+            homeCanvas.dismissContextMenuState()
+            dismissAppContextMenu()
+        } else if (isQsOpen) closeQs()
+        else if (isDrawerOpen) closeDrawer()
     }
 }
