@@ -35,6 +35,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.hypot
 
 class MainActivity : AppCompatActivity() {
     private lateinit var b: ActivityMainBinding
@@ -165,6 +166,16 @@ class MainActivity : AppCompatActivity() {
         if (isDrawerOpen) snapDrawerClosed()
     }
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+    if (ev.action == MotionEvent.ACTION_DOWN) {
+        if (drawerDragActive) {
+            drawerDragActive = false
+            b.drawerContainer.animate().cancel()
+            b.drawerContainer.animate().translationY(0f).setDuration(180L).start()
+        }
+        if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
+            homeCanvas.cancelTouch()
+        }
+    }
     if (drawerDragActive) return super.dispatchTouchEvent(ev)
     if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
         return super.dispatchTouchEvent(ev)
@@ -172,19 +183,13 @@ class MainActivity : AppCompatActivity() {
 
     when (ev.action) {
         MotionEvent.ACTION_DOWN -> {
-            if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
-                homeCanvas.cancelTouch()
-            }
             startX = ev.x; startY = ev.y
             downTime = SystemClock.uptimeMillis(); swipeMode = 0
         }
         MotionEvent.ACTION_MOVE -> {
-            // Agar Home icon pe hold ho raha hai to Drawer block karo
             if (::homeCanvas.isInitialized && homeCanvas.isPressing()) {
-                val dyNow = ev.y - startY
-                val dxNow = ev.x - startX
-                // Sirf fast swipe up (>110dp) pe Drawer allow karo
-                if (dyNow < -dp(110).toFloat() && abs(dyNow) > abs(dxNow) * 1.2f) {
+                val dist = hypot((ev.x - startX).toDouble(), (ev.y - startY).toDouble())
+                if (dist > dp(24).toFloat()) {
                     homeCanvas.cancelTouch()
                 } else {
                     return super.dispatchTouchEvent(ev)
