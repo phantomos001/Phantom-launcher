@@ -1,12 +1,8 @@
 package com.phantom.launcher
 
-import android.graphics.Color
-import android.graphics.Outline
-import android.graphics.drawable.AdaptiveIconDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import android.view.animation.OvershootInterpolator
 import android.view.animation.PathInterpolator
 import androidx.recyclerview.widget.RecyclerView
@@ -22,9 +18,6 @@ class AppAdapter(
 
     class VH(val binding: ItemAppBinding) : RecyclerView.ViewHolder(binding.root)
 
-    private fun dp(v: Float, vh: RecyclerView.ViewHolder): Float =
-        v * vh.itemView.context.resources.displayMetrics.density
-
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         parent.clipChildren = false
         return VH(ItemAppBinding.inflate(LayoutInflater.from(parent.context), parent, false))
@@ -36,26 +29,14 @@ class AppAdapter(
         val iv = h.binding.ivAppIcon
         h.binding.tvAppLabel.text = app.label
 
-        card.setCardBackgroundColor(Color.TRANSPARENT)
-        card.strokeWidth = 0
-        card.cardElevation = 0f
-        card.radius = dp(18f, h)
-        card.clipToOutline = true
-        val r = dp(18f, h)
-        card.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height, r)
-            }
-        }
-
+        // 🔥 Classy compact glass squircle icon
         iv.setImageDrawable(app.icon)
-        val adaptive = app.icon is AdaptiveIconDrawable
-        iv.scaleX = if (adaptive) 1.38f else 1f
-        iv.scaleY = if (adaptive) 1.38f else 1f
+        iv.scaleX = 1f
+        iv.scaleY = 1f
 
         card.setOnClickListener { v ->
             v.animate().cancel()
-            v.animate().scaleX(0.90f).scaleY(0.90f).setDuration(90L)
+            v.animate().scaleX(0.86f).scaleY(0.86f).setDuration(75L)
                 .withEndAction {
                     v.animate().scaleX(1f).scaleY(1f).setDuration(210L).setInterpolator(softSpring).start()
                     onAppClick(app)
@@ -64,10 +45,9 @@ class AppAdapter(
 
         card.setOnLongClickListener { v ->
             v.animate().cancel()
-            v.animate().scaleX(1.10f).scaleY(1.10f).alpha(0.92f)
-                .setDuration(130L).setInterpolator(bouncy)
+            v.animate().scaleX(1.12f).scaleY(1.12f).rotation(-2f).setDuration(120L).setInterpolator(bouncy)
                 .withEndAction {
-                    v.animate().scaleX(1f).scaleY(1f).alpha(1f)
+                    v.animate().scaleX(1f).scaleY(1f).rotation(0f)
                         .setStartDelay(120L).setDuration(180L).setInterpolator(bouncy).start()
                 }.start()
             onStartDrag(app, v)
@@ -82,7 +62,5 @@ class AppAdapter(
         notifyDataSetChanged()
     }
 
-    fun playEntrance() {
-        // entrance handled by container to avoid flicker on fast swipe
-    }
+    fun playEntrance() {}
 }
