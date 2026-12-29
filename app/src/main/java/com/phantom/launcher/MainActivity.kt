@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
+import android.view.animation.PathInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -44,9 +45,11 @@ class MainActivity : AppCompatActivity() {
     private var startY = 0f
     private var drawerDragActive = false
     private var dropHandled = false
+
     private val bouncy = OvershootInterpolator(2.2f)
     private val soft = OvershootInterpolator(1.35f)
-    private val smooth = DecelerateInterpolator(1.6f)
+    private val smooth = DecelerateInterpolator(1.8f)
+    private val iosEase = PathInterpolator(0.18f, 1f, 0.32f, 1f)
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -64,6 +67,11 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
+
+        // 🔥 Scroll glitch fix: rvApps strictly clip rahe taaki search bar ke niche na jaye
+        b.rvApps.clipChildren = true
+        b.rvApps.clipToPadding = true
+        b.rvApps.overScrollMode = View.OVER_SCROLL_NEVER
 
         setupHomeCanvas()
         setupDrawer()
@@ -141,7 +149,6 @@ class MainActivity : AppCompatActivity() {
         b.llDock.animate().alpha(1f).translationY(0f).setStartDelay(120L).setDuration(430L).setInterpolator(bouncy).start()
     }
 
-    // 🔥 FIX: Home canvas pe app drag ho raha ho to Drawer/QS bilkul trigger na ho
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (isDrawerOpen && drawerDragActive) return super.dispatchTouchEvent(ev)
         if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
@@ -170,8 +177,8 @@ class MainActivity : AppCompatActivity() {
         appAdapter = AppAdapter(emptyList(), { app -> haptic(14L); launchPkg(app.packageName) }, { app, v -> startDrawerDrag(app, v) })
         b.rvApps.layoutManager = GridLayoutManager(this, 4)
         b.rvApps.adapter = appAdapter
-        b.rvApps.itemAnimator?.addDuration = 180L
-        b.rvApps.itemAnimator?.moveDuration = 180L
+        b.rvApps.itemAnimator?.addDuration = 160L
+        b.rvApps.itemAnimator?.moveDuration = 160L
         b.etSearch.setOnDragListener { _, _ -> true }
         b.btnCloseDrawer.setOnClickListener { haptic(14L); closeDrawer() }
         b.etSearch.addTextChangedListener(object : TextWatcher {
@@ -234,8 +241,8 @@ class MainActivity : AppCompatActivity() {
         fillNotifications()
         val h = resources.displayMetrics.heightPixels.toFloat()
         b.qsContainer.visibility = View.VISIBLE; b.qsContainer.alpha = 0f; b.qsContainer.translationY = -h * 0.75f
-        b.qsContainer.animate().alpha(1f).translationY(0f).setDuration(360L).setInterpolator(soft).start()
-        b.homeContainer.animate().scaleX(0.92f).scaleY(0.92f).alpha(0.55f).setDuration(300L).setInterpolator(soft).start()
+        b.qsContainer.animate().alpha(1f).translationY(0f).setDuration(340L).setInterpolator(iosEase).start()
+        b.homeContainer.animate().scaleX(0.92f).scaleY(0.92f).alpha(0.55f).setDuration(280L).setInterpolator(iosEase).start()
         haptic(18L)
     }
 
@@ -243,9 +250,9 @@ class MainActivity : AppCompatActivity() {
         if (!isQsOpen) return
         isQsOpen = false
         val h = resources.displayMetrics.heightPixels.toFloat()
-        b.qsContainer.animate().alpha(0f).translationY(-h * 0.75f).setDuration(250L).setInterpolator(smooth)
+        b.qsContainer.animate().alpha(0f).translationY(-h * 0.75f).setDuration(240L).setInterpolator(smooth)
             .withEndAction { b.qsContainer.visibility = View.GONE }.start()
-        b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(300L).setInterpolator(soft).start()
+        b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(280L).setInterpolator(soft).start()
         haptic(12L)
     }
 
@@ -316,15 +323,39 @@ class MainActivity : AppCompatActivity() {
 
     private fun openDrawer() {
         if (isDrawerOpen) return
-        isDrawerOpen = true; hideKeyboard(); b.etSearch.clearFocus()
+        isDrawerOpen = true
+        hideKeyboard()
+        b.etSearch.clearFocus()
+        b.rvApps.scrollToPosition(0)
+
+        val h = resources.displayMetrics.heightPixels.toFloat()
+        b.drawerContainer.animate().cancel()
         b.drawerContainer.visibility = View.VISIBLE
-        b.drawerContainer.translationY = 0f
         b.drawerContainer.alpha = 0f
-        b.drawerContainer.translationY = 180f
-        b.drawerContainer.animate().alpha(1f).translationY(0f).setDuration(360L).setInterpolator(soft).start()
-        b.homeContainer.animate().scaleX(0.90f).scaleY(0.90f).alpha(0.45f).translationY(-20f).setDuration(320L).setInterpolator(soft).start()
-        appAdapter.updateList(currentDrawerList())
-        haptic(18L)
+        b.drawerContainer.translationY = h * 0.16f
+        b.drawerContainer.scaleX = 0.95f
+        b.drawerContainer.scaleY = 0.95f
+
+        b.drawerContainer.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(320L)
+            .setInterpolator(iosEase)
+            .start()
+
+        b.homeContainer.animate()
+            .scaleX(0.90f)
+            .scaleY(0.90f)
+            .alpha(0.42f)
+            .translationY(-dp(16).toFloat())
+            .setDuration(300L)
+            .setInterpolator(iosEase)
+            .start()
+
+        appAdapter.updateList(currentDrawerList(), withEntrance = true)
+        haptic(16L)
     }
 
     private fun currentDrawerList(): List<AppInfo> {
@@ -334,12 +365,38 @@ class MainActivity : AppCompatActivity() {
 
     private fun closeDrawer() {
         if (!isDrawerOpen) return
-        isDrawerOpen = false; hideKeyboard(); b.etSearch.clearFocus()
-        b.drawerContainer.animate().translationY(0f).alpha(1f).setDuration(1L).start()
-        b.drawerContainer.animate().alpha(0f).translationY(180f).setDuration(230L).setInterpolator(smooth)
-            .withEndAction { b.drawerContainer.visibility = View.GONE; b.etSearch.setText("") }.start()
-        b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).translationY(0f).setDuration(300L).setInterpolator(soft).start()
-        haptic(14L)
+        isDrawerOpen = false
+        hideKeyboard()
+        b.etSearch.clearFocus()
+
+        val h = resources.displayMetrics.heightPixels.toFloat()
+        b.drawerContainer.animate().cancel()
+        b.drawerContainer.animate()
+            .alpha(0f)
+            .translationY(h * 0.16f)
+            .scaleX(0.96f)
+            .scaleY(0.96f)
+            .setDuration(220L)
+            .setInterpolator(smooth)
+            .withEndAction {
+                b.drawerContainer.visibility = View.GONE
+                b.drawerContainer.translationY = 0f
+                b.drawerContainer.scaleX = 1f
+                b.drawerContainer.scaleY = 1f
+                b.etSearch.setText("")
+            }
+            .start()
+
+        b.homeContainer.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(280L)
+            .setInterpolator(soft)
+            .start()
+
+        haptic(12L)
     }
 
     private fun loadApps() {
@@ -348,14 +405,16 @@ class MainActivity : AppCompatActivity() {
             .filter { it.activityInfo.packageName != packageName }
             .map { AppInfo(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.loadIcon(pm)) }
             .sortedBy { it.label.lowercase() }
-        appAdapter.updateList(allApps)
+        appAdapter.updateList(allApps, withEntrance = false)
         homeCanvas.syncApps(allApps, allApps.take(8).map { it.packageName })
         b.tvAppCount.text = "${allApps.size} Apps installed"
     }
 
     private fun filterApps(q: String) {
         val s = q.trim().lowercase()
-        appAdapter.updateList(if (s.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(s) })
+        val filtered = if (s.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(s) }
+        appAdapter.updateList(filtered, withEntrance = false)
+        b.tvAppCount.text = if (s.isEmpty()) "${allApps.size} Apps installed" else "${filtered.size} results"
     }
 
     private fun launchPkg(pkg: String) {
@@ -385,21 +444,4 @@ class MainActivity : AppCompatActivity() {
         val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
         } else { @Suppress("DEPRECATION") getSystemService(Context.VIBRATOR_SERVICE) as Vibrator }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) vib.vibrate(VibrationEffect.createOneShot(ms, 140))
-        else { @Suppress("DEPRECATION") vib.vibrate(ms) }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        handler.removeCallbacks(ticker)
-        if (isTorchOn) try {
-            val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            cm.cameraIdList.firstOrNull()?.let { cm.setTorchMode(it, false) }
-        } catch (_: Exception) {}
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (isQsOpen) closeQs() else if (isDrawerOpen) closeDrawer()
-    }
-}
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) vib.vibrate(VibrationEffect.crea
