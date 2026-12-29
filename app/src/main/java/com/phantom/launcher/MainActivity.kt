@@ -43,6 +43,9 @@ class MainActivity : AppCompatActivity() {
     private var autoRotateOn = true
     private var startX = 0f
     private var startY = 0f
+    private var downTime = 0L
+    private var swipeMode = 0
+    private var swipeDecided = false
     private var drawerDragActive = false
     private var dropHandled = false
 
@@ -56,9 +59,7 @@ class MainActivity : AppCompatActivity() {
             val now = Date()
             val t = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
             val d = SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(now)
-            b.tvTime.text = t
-            b.tvDate.text = d
-            b.tvQsDate.text = d
+            b.tvTime.text = t; b.tvDate.text = d; b.tvQsDate.text = d
             handler.postDelayed(this, 1000)
         }
     }
@@ -68,7 +69,6 @@ class MainActivity : AppCompatActivity() {
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        // 🔥 Scroll glitch fix: rvApps strictly clip rahe taaki search bar ke niche na jaye
         b.rvApps.clipChildren = true
         b.rvApps.clipToPadding = true
         b.rvApps.overScrollMode = View.OVER_SCROLL_NEVER
@@ -87,18 +87,13 @@ class MainActivity : AppCompatActivity() {
         b.rvHomeApps.visibility = View.GONE
         homeCanvas = HomeCanvasView(this)
         val lp = ConstraintLayout.LayoutParams(0, 0).apply {
-            topToBottom = R.id.clockCard
-            bottomToTop = R.id.tvHomeHint
+            topToBottom = R.id.clockCard; bottomToTop = R.id.tvHomeHint
             startToStart = ConstraintLayout.LayoutParams.PARENT_ID
             endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
-            topMargin = dp(8)
-            bottomMargin = dp(6)
+            topMargin = dp(8); bottomMargin = dp(6)
         }
         b.homeContainer.addView(homeCanvas, lp)
-        homeCanvas.onOpenApp = { app ->
-            haptic(14L)
-            launchPkg(app.packageName)
-        }
+        homeCanvas.onOpenApp = { app -> haptic(14L); launchPkg(app.packageName) }
         homeCanvas.onHaptic = { ms -> haptic(ms) }
     }
 
@@ -106,20 +101,13 @@ class MainActivity : AppCompatActivity() {
         b.homeContainer.setOnDragListener { _, event ->
             when (event.action) {
                 DragEvent.ACTION_DRAG_STARTED -> true
-                DragEvent.ACTION_DRAG_ENTERED -> {
-                    b.tvHomeHint.text = "Drop anywhere on Home grid"
-                    true
-                }
+                DragEvent.ACTION_DRAG_ENTERED -> { b.tvHomeHint.text = "Drop anywhere on Home grid"; true }
                 DragEvent.ACTION_DROP -> {
                     val app = event.localState as? AppInfo
                     if (app != null) {
-                        val cLoc = IntArray(2)
-                        val hLoc = IntArray(2)
-                        homeCanvas.getLocationInWindow(cLoc)
-                        b.homeContainer.getLocationInWindow(hLoc)
-                        val cx = event.x - (cLoc[0] - hLoc[0])
-                        val cy = event.y - (cLoc[1] - hLoc[1])
-                        homeCanvas.dropFromDrawer(app, cx, cy)
+                        val cLoc = IntArray(2); val hLoc = IntArray(2)
+                        homeCanvas.getLocationInWindow(cLoc); b.homeContainer.getLocationInWindow(hLoc)
+                        homeCanvas.dropFromDrawer(app, event.x - (cLoc[0] - hLoc[0]), event.y - (cLoc[1] - hLoc[1]))
                         dropHandled = true
                         Toast.makeText(this, "${app.label} placed on Home", Toast.LENGTH_SHORT).show()
                     }
@@ -130,10 +118,7 @@ class MainActivity : AppCompatActivity() {
                         drawerDragActive = false
                         b.tvHomeHint.text = "Hold & drag app to Home • Swipe up: Drawer • Swipe down: Control Center"
                         b.drawerContainer.animate().translationY(0f).alpha(1f).setDuration(220L).start()
-                        if (dropHandled) {
-                            dropHandled = false
-                            closeDrawer()
-                        }
+                        if (dropHandled) { dropHandled = false; closeDrawer() }
                     }
                     true
                 }
@@ -149,28 +134,139 @@ class MainActivity : AppCompatActivity() {
         b.llDock.animate().alpha(1f).translationY(0f).setStartDelay(120L).setDuration(430L).setInterpolator(bouncy).start()
     }
 
+    private fun drawerHeight(): Float =
+        if (b.drawerContainer.height > 0) b.drawerContainer.height.toFloat()
+        else resources.displayMetrics.heightPixels.toFloat()
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (isDrawerOpen && drawerDragActive) return super.dispatchTouchEvent(ev)
-        if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
-            return super.dispatchTouchEvent(ev)
-        }
+        if (drawerDragActive) return super.dispatchTouchEvent(ev)
+        if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) return super.dispatchTouchEvent(ev)
 
         when (ev.action) {
-            MotionEvent.ACTION_DOWN -> { startX = ev.x; startY = ev.y }
-            MotionEvent.ACTION_UP -> {
-                if (::homeCanvas.isInitialized && homeCanvas.isCurrentlyDragging()) {
-                    return super.dispatchTouchEvent(ev)
+            MotionEvent.ACTION_DOWN -> {
+                startX = ev.x; startY = ev.y
+                downTime = SystemClock.uptimeMillis()
+                swipeMode = 0; swipeDecided = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = ev.x - startX; val dy = ev.y - startY
+                if (!swipeDecided) {
+                    if (!isDrawerOpen && !isQsOpen) {
+                        if (dy < -24f && abs(dy) > abs(dx) * 1.15f) {
+                            swipeDecided = true; swipeMode = 1; beginDrawerSwipeOpen()
+                        }
+                    } else if (isDrawerOpen) {
+                        if (dy > 24f && abs(dy) > abs(dx) * 1.15f && !b.rvApps.canScrollVertically(-1)) {
+                            swipeDecided = true; swipeMode = 2
+                            b.drawerContainer.animate().cancel(); haptic(10L)
+                        }
+                    }
+                }
+                if (swipeMode == 1) { updateDrawerOpenSwipe(dy); return true }
+                else if (swipeMode == 2) { updateDrawerCloseSwipe(dy); return true }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (swipeMode == 1) {
+                    finishDrawerOpenSwipe(ev.y - startY, ev.action == MotionEvent.ACTION_UP)
+                    swipeMode = 0; swipeDecided = false; return true
+                } else if (swipeMode == 2) {
+                    finishDrawerCloseSwipe(ev.y - startY, ev.action == MotionEvent.ACTION_UP)
+                    swipeMode = 0; swipeDecided = false; return true
                 }
                 val dx = ev.x - startX; val dy = ev.y - startY
-                if (abs(dy) > abs(dx) && abs(dy) > 85f) {
-                    if (!isQsOpen && !isDrawerOpen && dy > 85f) { openQs(); return true }
-                    if (isQsOpen && dy < -80f) { closeQs(); return true }
-                    if (!isDrawerOpen && !isQsOpen && dy < -85f) { openDrawer(); return true }
-                    if (isDrawerOpen && dy > 85f && !b.rvApps.canScrollVertically(-1)) { closeDrawer(); return true }
+                val dt = (SystemClock.uptimeMillis() - downTime).coerceAtLeast(1L)
+                val velocityY = dy / (dt / 1000f)
+                if (abs(dy) > abs(dx) && (abs(dy) > 70f || abs(velocityY) > 900f)) {
+                    if (!isQsOpen && !isDrawerOpen && dy > 0f) { openQs(); return true }
+                    if (isQsOpen && dy < 0f) { closeQs(); return true }
+                    if (!isDrawerOpen && !isQsOpen && dy < 0f) { openDrawer(); return true }
+                    if (isDrawerOpen && dy > 0f && !b.rvApps.canScrollVertically(-1)) { closeDrawer(); return true }
                 }
             }
         }
         return super.dispatchTouchEvent(ev)
+    }
+
+    private fun beginDrawerSwipeOpen() {
+        if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
+        hideKeyboard(); b.etSearch.clearFocus()
+        b.drawerContainer.animate().cancel()
+        b.drawerContainer.visibility = View.VISIBLE
+        b.drawerContainer.translationY = drawerHeight()
+        b.drawerContainer.alpha = 0.2f
+        b.drawerContainer.scaleX = 0.96f; b.drawerContainer.scaleY = 0.96f
+        b.rvApps.scrollToPosition(0)
+        appAdapter.updateList(currentDrawerList(), withEntrance = false)
+        haptic(10L)
+    }
+
+    private fun updateDrawerOpenSwipe(dy: Float) {
+        val maxDist = resources.displayMetrics.heightPixels.toFloat() * 0.52f
+        val progress = (-dy / maxDist).coerceIn(0f, 1f)
+        b.drawerContainer.translationY = (1f - progress) * drawerHeight()
+        b.drawerContainer.alpha = 0.25f + 0.75f * progress
+        val ds = 0.96f + 0.04f * progress
+        b.drawerContainer.scaleX = ds; b.drawerContainer.scaleY = ds
+        val hs = 1f - 0.10f * progress
+        b.homeContainer.scaleX = hs; b.homeContainer.scaleY = hs
+        b.homeContainer.alpha = 1f - 0.58f * progress
+        b.homeContainer.translationY = -dp(16) * progress
+    }
+
+    private fun finishDrawerOpenSwipe(dy: Float, isUp: Boolean) {
+        val dt = (SystemClock.uptimeMillis() - downTime).coerceAtLeast(1L)
+        val velocity = (-dy) / (dt / 1000f)
+        val threshold = resources.displayMetrics.heightPixels.toFloat() * 0.15f
+        if (isUp && (-dy > threshold || velocity > 1100f)) snapDrawerOpen() else snapDrawerBackToHome()
+    }
+
+    private fun updateDrawerCloseSwipe(dy: Float) {
+        val maxDist = resources.displayMetrics.heightPixels.toFloat() * 0.42f
+        val progress = (dy / maxDist).coerceIn(0f, 1f)
+        b.drawerContainer.translationY = progress * drawerHeight()
+        b.drawerContainer.alpha = 1f - 0.85f * progress
+        val ds = 1f - 0.04f * progress
+        b.drawerContainer.scaleX = ds; b.drawerContainer.scaleY = ds
+        val hs = 0.90f + 0.10f * progress
+        b.homeContainer.scaleX = hs; b.homeContainer.scaleY = hs
+        b.homeContainer.alpha = 0.42f + 0.58f * progress
+        b.homeContainer.translationY = -dp(16) + dp(16) * progress
+    }
+
+    private fun finishDrawerCloseSwipe(dy: Float, isUp: Boolean) {
+        val dt = (SystemClock.uptimeMillis() - downTime).coerceAtLeast(1L)
+        val velocity = dy / (dt / 1000f)
+        val threshold = resources.displayMetrics.heightPixels.toFloat() * 0.10f
+        if (isUp && (dy > threshold || velocity > 1000f)) snapDrawerClosed() else snapDrawerOpen()
+    }
+
+    private fun snapDrawerOpen() {
+        val wasClosed = !isDrawerOpen
+        isDrawerOpen = true
+        b.drawerContainer.visibility = View.VISIBLE
+        b.drawerContainer.animate().translationY(0f).alpha(1f).scaleX(1f).scaleY(1f).setDuration(240L).setInterpolator(iosEase).start()
+        b.homeContainer.animate().scaleX(0.90f).scaleY(0.90f).alpha(0.42f).translationY(-dp(16).toFloat()).setDuration(240L).setInterpolator(iosEase).start()
+        if (wasClosed) { appAdapter.playEntrance(); haptic(16L) }
+    }
+
+    private fun snapDrawerBackToHome() {
+        b.drawerContainer.animate().translationY(drawerHeight()).alpha(0f).scaleX(0.95f).scaleY(0.95f).setDuration(200L).setInterpolator(smooth)
+            .withEndAction { if (!isDrawerOpen) b.drawerContainer.visibility = View.GONE }.start()
+        b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).translationY(0f).setDuration(220L).setInterpolator(soft).start()
+        haptic(8L)
+    }
+
+    private fun snapDrawerClosed() {
+        isDrawerOpen = false; hideKeyboard(); b.etSearch.clearFocus()
+        b.drawerContainer.animate().translationY(drawerHeight()).alpha(0f).scaleX(0.96f).scaleY(0.96f).setDuration(220L).setInterpolator(smooth)
+            .withEndAction {
+                b.drawerContainer.visibility = View.GONE
+                b.drawerContainer.translationY = 0f
+                b.drawerContainer.scaleX = 1f; b.drawerContainer.scaleY = 1f
+                b.etSearch.setText("")
+            }.start()
+        b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).translationY(0f).setDuration(240L).setInterpolator(soft).start()
+        haptic(12L)
     }
 
     private fun setupDrawer() {
@@ -189,23 +285,36 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startDrawerDrag(app: AppInfo, view: View) {
-        haptic(22L)
-        hideKeyboard()
-        b.etSearch.clearFocus()
-        drawerDragActive = true
-        dropHandled = false
-
-        b.drawerContainer.animate()
-            .translationY(b.drawerContainer.height.toFloat() * 1.05f)
-            .alpha(0.12f)
-            .setDuration(220L)
-            .setInterpolator(smooth)
-            .start()
-
+        haptic(22L); hideKeyboard(); b.etSearch.clearFocus()
+        drawerDragActive = true; dropHandled = false
+        b.drawerContainer.animate().translationY(b.drawerContainer.height.toFloat() * 1.05f).alpha(0.12f).setDuration(220L).setInterpolator(smooth).start()
         val data = ClipData.newIntent("phantom_pin", Intent())
         val shadow = View.DragShadowBuilder(view)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) view.startDragAndDrop(data, shadow, app, 0)
         else { @Suppress("DEPRECATION") view.startDrag(data, shadow, app, 0) }
+    }
+
+    private fun openDrawer() {
+        if (isDrawerOpen) return
+        hideKeyboard(); b.etSearch.clearFocus()
+        b.drawerContainer.animate().cancel()
+        b.rvApps.scrollToPosition(0)
+        b.drawerContainer.visibility = View.VISIBLE
+        b.drawerContainer.alpha = 0f
+        b.drawerContainer.translationY = dp(80).toFloat()
+        b.drawerContainer.scaleX = 0.95f; b.drawerContainer.scaleY = 0.95f
+        appAdapter.updateList(currentDrawerList(), withEntrance = true)
+        snapDrawerOpen()
+    }
+
+    private fun closeDrawer() {
+        if (!isDrawerOpen) return
+        snapDrawerClosed()
+    }
+
+    private fun currentDrawerList(): List<AppInfo> {
+        val q = b.etSearch.text?.toString()?.trim()?.lowercase().orEmpty()
+        return if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(q) }
     }
 
     private fun setupQs() {
@@ -237,8 +346,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openQs() {
         if (isQsOpen) return
-        isQsOpen = true
-        fillNotifications()
+        isQsOpen = true; fillNotifications()
         val h = resources.displayMetrics.heightPixels.toFloat()
         b.qsContainer.visibility = View.VISIBLE; b.qsContainer.alpha = 0f; b.qsContainer.translationY = -h * 0.75f
         b.qsContainer.animate().alpha(1f).translationY(0f).setDuration(340L).setInterpolator(iosEase).start()
@@ -295,12 +403,11 @@ class MainActivity : AppCompatActivity() {
         haptic(14L)
     }
 
-    private fun toggleTorch() {
+        private fun toggleTorch() {
         try {
             val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
             val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: return
-            isTorchOn = !isTorchOn
-            cm.setTorchMode(id, isTorchOn)
+            isTorchOn = !isTorchOn; cm.setTorchMode(id, isTorchOn)
             b.tileFlashlight.setBackgroundResource(if (isTorchOn) R.drawable.bg_bento_tile_active else R.drawable.bg_bento_tile)
         } catch (_: Exception) { Toast.makeText(this, "Flashlight unavailable", Toast.LENGTH_SHORT).show() }
     }
@@ -319,84 +426,6 @@ class MainActivity : AppCompatActivity() {
         b.dockBrowser.setOnClickListener { dockTap(it); openIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")), "Browser not found") }
         b.dockCamera.setOnClickListener { dockTap(it); openIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Camera not found") }
         b.dockDrawer.setOnClickListener { dockTap(it); openDrawer() }
-    }
-
-    private fun openDrawer() {
-        if (isDrawerOpen) return
-        isDrawerOpen = true
-        hideKeyboard()
-        b.etSearch.clearFocus()
-        b.rvApps.scrollToPosition(0)
-
-        val h = resources.displayMetrics.heightPixels.toFloat()
-        b.drawerContainer.animate().cancel()
-        b.drawerContainer.visibility = View.VISIBLE
-        b.drawerContainer.alpha = 0f
-        b.drawerContainer.translationY = h * 0.16f
-        b.drawerContainer.scaleX = 0.95f
-        b.drawerContainer.scaleY = 0.95f
-
-        b.drawerContainer.animate()
-            .alpha(1f)
-            .translationY(0f)
-            .scaleX(1f)
-            .scaleY(1f)
-            .setDuration(320L)
-            .setInterpolator(iosEase)
-            .start()
-
-        b.homeContainer.animate()
-            .scaleX(0.90f)
-            .scaleY(0.90f)
-            .alpha(0.42f)
-            .translationY(-dp(16).toFloat())
-            .setDuration(300L)
-            .setInterpolator(iosEase)
-            .start()
-
-        appAdapter.updateList(currentDrawerList(), withEntrance = true)
-        haptic(16L)
-    }
-
-    private fun currentDrawerList(): List<AppInfo> {
-        val q = b.etSearch.text?.toString()?.trim()?.lowercase().orEmpty()
-        return if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(q) }
-    }
-
-    private fun closeDrawer() {
-        if (!isDrawerOpen) return
-        isDrawerOpen = false
-        hideKeyboard()
-        b.etSearch.clearFocus()
-
-        val h = resources.displayMetrics.heightPixels.toFloat()
-        b.drawerContainer.animate().cancel()
-        b.drawerContainer.animate()
-            .alpha(0f)
-            .translationY(h * 0.16f)
-            .scaleX(0.96f)
-            .scaleY(0.96f)
-            .setDuration(220L)
-            .setInterpolator(smooth)
-            .withEndAction {
-                b.drawerContainer.visibility = View.GONE
-                b.drawerContainer.translationY = 0f
-                b.drawerContainer.scaleX = 1f
-                b.drawerContainer.scaleY = 1f
-                b.etSearch.setText("")
-            }
-            .start()
-
-        b.homeContainer.animate()
-            .scaleX(1f)
-            .scaleY(1f)
-            .alpha(1f)
-            .translationY(0f)
-            .setDuration(280L)
-            .setInterpolator(soft)
-            .start()
-
-        haptic(12L)
     }
 
     private fun loadApps() {
@@ -440,7 +469,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-        private fun haptic(ms: Long) {
+    private fun haptic(ms: Long) {
         val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
         } else {
