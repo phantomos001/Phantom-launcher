@@ -177,6 +177,7 @@ class MainActivity : AppCompatActivity() {
                 val dt = (SystemClock.uptimeMillis() - downTime).coerceAtLeast(1L)
                 val velocityY = dy / (dt / 1000f)
                 if (abs(dy) > abs(dx) && (abs(dy) > 70f || abs(velocityY) > 900f)) {
+                    if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
                     if (!isQsOpen && !isDrawerOpen && dy > 0f) { openQs(); return true }
                     if (isQsOpen && dy < 0f) { closeQs(); return true }
                     if (!isDrawerOpen && !isQsOpen && dy < 0f) { openDrawer(); return true }
@@ -296,6 +297,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openDrawer() {
         if (isDrawerOpen) return
+        if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
         hideKeyboard(); b.etSearch.clearFocus()
         b.drawerContainer.animate().cancel()
         b.rvApps.scrollToPosition(0)
@@ -346,6 +348,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openQs() {
         if (isQsOpen) return
+        if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
         isQsOpen = true; fillNotifications()
         val h = resources.displayMetrics.heightPixels.toFloat()
         b.qsContainer.visibility = View.VISIBLE; b.qsContainer.alpha = 0f; b.qsContainer.translationY = -h * 0.75f
@@ -396,14 +399,14 @@ class MainActivity : AppCompatActivity() {
         b.llNotifications.addView(card)
     }
 
-    private fun bounce(v: View) {
+        private fun bounce(v: View) {
         v.animate().scaleX(0.82f).scaleY(0.82f).setDuration(70L).withEndAction {
             v.animate().scaleX(1f).scaleY(1f).setDuration(240L).setInterpolator(bouncy).start()
         }.start()
         haptic(14L)
     }
 
-        private fun toggleTorch() {
+    private fun toggleTorch() {
         try {
             val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
             val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: return
