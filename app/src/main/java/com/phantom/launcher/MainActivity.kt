@@ -35,6 +35,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import android.graphics.drawable.GradientDrawable
+import android.widget.FrameLayout
 
 class MainActivity : AppCompatActivity() {
     private lateinit var b: ActivityMainBinding
