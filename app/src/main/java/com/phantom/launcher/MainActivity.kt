@@ -444,4 +444,5 @@ class MainActivity : AppCompatActivity() {
         val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
         } else { @Suppress("DEPRECATION") getSystemService(Context.VIBRATOR_SERVICE) as Vibrator }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) vib.vibrate(VibrationEffect.crea
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) 
+        vib.vibrate(VibrationEffect.crea
