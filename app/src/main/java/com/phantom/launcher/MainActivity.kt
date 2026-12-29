@@ -27,6 +27,7 @@ import com.phantom.launcher.databinding.ActivityMainBinding
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 class MainActivity : AppCompatActivity() {
 
@@ -36,8 +37,11 @@ class MainActivity : AppCompatActivity() {
     private var allApps: List<AppInfo> = emptyList()
     private var isDarkPowerOn = false
     private var isDrawerOpen = false
-    private var touchStartY = 0f
     private var pulseAnimator: ObjectAnimator? = null
+
+    private var gestureStartX = 0f
+    private var gestureStartY = 0f
+    private var isSwiping = false
 
     private val timeRunnable = object : Runnable {
         override fun run() {
@@ -55,7 +59,6 @@ class MainActivity : AppCompatActivity() {
 
         setupDrawer()
         setupDock()
-        setupGestures()
         setupDarkPowerMode()
         loadInstalledApps()
 
@@ -70,6 +73,55 @@ class MainActivity : AppCompatActivity() {
             .start()
 
         handler.post(timeRunnable)
+    }
+
+    // 🔥 Fixed Swipe Gesture Handling (works over buttons & RecyclerView)
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.action) {
+            MotionEvent.ACTION_DOWN -> {
+                gestureStartX = ev.x
+                gestureStartY = ev.y
+                isSwiping = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = ev.x - gestureStartX
+                val dy = ev.y - gestureStartY
+                if (abs(dy) > 60f && abs(dy) > abs(dx)) {
+                    isSwiping = true
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                val dx = ev.x - gestureStartX
+                val dy = ev.y - gestureStartY
+                val absDx = abs(dx)
+                val absDy = abs(dy)
+
+                if (absDy > absDx && absDy > 100f) {
+                    if (!isDrawerOpen && dy < -100f) {
+                        // Swipe UP -> Open App Drawer
+                        openDrawer()
+                        isSwiping = false
+                        return true
+                    } else if (isDrawerOpen && dy > 100f) {
+                        // Swipe DOWN -> Close Drawer (only if grid is at top)
+                        if (!binding.rvApps.canScrollVertically(-1)) {
+                            closeDrawer()
+                            isSwiping = false
+                            return true
+                        }
+                    }
+                }
+
+                if (isSwiping) {
+                    isSwiping = false
+                    return true
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                isSwiping = false
+            }
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     private fun setupDrawer() {
@@ -113,42 +165,6 @@ class MainActivity : AppCompatActivity() {
         binding.dockDrawer.setOnClickListener {
             animateDockTap(it)
             openDrawer()
-        }
-    }
-
-    private fun setupGestures() {
-        binding.homeContainer.setOnTouchListener { _, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    touchStartY = event.y
-                    false
-                }
-                MotionEvent.ACTION_UP -> {
-                    val deltaY = touchStartY - event.y
-                    if (deltaY > 90f) {
-                        openDrawer()
-                        true
-                    } else false
-                }
-                else -> false
-            }
-        }
-
-        binding.drawerContainer.setOnTouchListener { _, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    touchStartY = event.y
-                    false
-                }
-                MotionEvent.ACTION_UP -> {
-                    val deltaY = event.y - touchStartY
-                    if (deltaY > 100f) {
-                        closeDrawer()
-                        true
-                    } else false
-                }
-                else -> false
-            }
         }
     }
 
@@ -213,30 +229,54 @@ class MainActivity : AppCompatActivity() {
     private fun openDrawer() {
         if (isDrawerOpen) return
         isDrawerOpen = true
+
         binding.drawerContainer.visibility = View.VISIBLE
         binding.drawerContainer.alpha = 0f
-        binding.drawerContainer.translationY = 140f
+        binding.drawerContainer.translationY = 160f
         binding.drawerContainer.animate()
             .alpha(1f)
             .translationY(0f)
-            .setDuration(260)
+            .setDuration(280)
             .setInterpolator(DecelerateInterpolator())
             .start()
+
+        // iOS-like home scale down parallax
+        binding.homeContainer.animate()
+            .scaleX(0.94f)
+            .scaleY(0.94f)
+            .alpha(0.55f)
+            .setDuration(280)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+
         triggerShortHaptic(25L)
     }
 
     private fun closeDrawer() {
         if (!isDrawerOpen) return
         isDrawerOpen = false
+
         binding.drawerContainer.animate()
             .alpha(0f)
-            .translationY(140f)
-            .setDuration(200)
+            .translationY(160f)
+            .setDuration(220)
+            .setInterpolator(DecelerateInterpolator())
             .withEndAction {
                 binding.drawerContainer.visibility = View.GONE
                 binding.etSearch.setText("")
             }
             .start()
+
+        // Restore home
+        binding.homeContainer.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .alpha(1f)
+            .setDuration(220)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+
+        triggerShortHaptic(18L)
     }
 
     private fun loadInstalledApps() {
