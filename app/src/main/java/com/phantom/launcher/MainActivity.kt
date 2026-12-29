@@ -47,11 +47,16 @@ class MainActivity : AppCompatActivity() {
     private var swipeMode = 0
     private var drawerDragActive = false
     private var dropHandled = false
+    private var tickCount = 0
 
     private val bouncy = OvershootInterpolator(2.2f)
     private val soft = OvershootInterpolator(1.35f)
     private val smooth = DecelerateInterpolator(1.8f)
     private val iosEase = PathInterpolator(0.18f, 1f, 0.32f, 1f)
+
+    private val hintFade = Runnable {
+        if (!isDrawerOpen && !isQsOpen) b.tvHomeHint.animate().alpha(0.35f).setDuration(600L).start()
+    }
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -59,6 +64,14 @@ class MainActivity : AppCompatActivity() {
             val t = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
             val d = SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(now)
             b.tvTime.text = t; b.tvDate.text = d; b.tvQsDate.text = d
+            if (tickCount % 5 == 0) {
+                try {
+                    val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+                    val lvl = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                    if (lvl in 0..100) b.tvWeather.text = "🔋 $lvl% • ColorOS Smooth"
+                } catch (_: Exception) {}
+            }
+            tickCount++
             handler.postDelayed(this, 1000)
         }
     }
@@ -67,11 +80,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
-
-        b.rvApps.clipChildren = true
-        b.rvApps.clipToPadding = true
+        b.rvApps.clipChildren = true; b.rvApps.clipToPadding = true
         b.rvApps.overScrollMode = View.OVER_SCROLL_NEVER
-
         setupHomeCanvas()
         setupDrawer()
         setupHomeDragReceiver()
@@ -100,7 +110,7 @@ class MainActivity : AppCompatActivity() {
         b.homeContainer.setOnDragListener { _, event ->
             when (event.action) {
                 DragEvent.ACTION_DRAG_STARTED -> true
-                DragEvent.ACTION_DRAG_ENTERED -> { b.tvHomeHint.text = "Drop anywhere on Home grid"; true }
+                DragEvent.ACTION_DRAG_ENTERED -> { b.tvHomeHint.alpha = 1f; b.tvHomeHint.text = "Drop anywhere on Home"; true }
                 DragEvent.ACTION_DROP -> {
                     val app = event.localState as? AppInfo
                     if (app != null) {
@@ -115,7 +125,8 @@ class MainActivity : AppCompatActivity() {
                 DragEvent.ACTION_DRAG_ENDED -> {
                     if (drawerDragActive) {
                         drawerDragActive = false
-                        b.tvHomeHint.text = "Hold & drag app to Home • Swipe up: Drawer • Swipe down: Control Center"
+                        b.tvHomeHint.text = "Swipe up for apps • Swipe down for controls"
+                        b.tvHomeHint.alpha = 0.85f
                         b.drawerContainer.animate().cancel()
                         b.drawerContainer.animate().translationY(0f).alpha(1f).setDuration(220L).start()
                         if (dropHandled) { dropHandled = false; closeDrawer() }
@@ -128,10 +139,17 @@ class MainActivity : AppCompatActivity() {
     }
     
 private fun animateEntrance() {
-    b.clockCard.alpha = 0f; b.clockCard.scaleX = 0.8f; b.clockCard.scaleY = 0.8f; b.clockCard.translationY = -30f
-    b.clockCard.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(450L).setInterpolator(bouncy).start()
-    b.llDock.alpha = 0f; b.llDock.translationY = 70f
-    b.llDock.animate().alpha(1f).translationY(0f).setStartDelay(120L).setDuration(430L).setInterpolator(bouncy).start()
+    b.clockCard.alpha = 0f; b.clockCard.scaleX = 0.86f; b.clockCard.scaleY = 0.86f; b.clockCard.translationY = -24f
+    b.clockCard.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(480L).setInterpolator(bouncy).start()
+    for (i in 0 until b.llDock.childCount) {
+        val v = b.llDock.getChildAt(i)
+        v.alpha = 0f; v.translationY = 40f; v.scaleX = 0.55f; v.scaleY = 0.55f
+        v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+            .setStartDelay(110L + i * 38L).setDuration(380L).setInterpolator(bouncy).start()
+    }
+    b.tvHomeHint.alpha = 0f
+    b.tvHomeHint.animate().alpha(0.85f).setStartDelay(500L).setDuration(400L).start()
+    handler.removeCallbacks(hintFade); handler.postDelayed(hintFade, 6000L)
 }
 
 private fun drawerHeight(): Float =
@@ -142,6 +160,8 @@ override fun onNewIntent(intent: Intent?) {
     super.onNewIntent(intent)
     if (isQsOpen) closeQs()
     if (isDrawerOpen) snapDrawerClosed()
+    b.tvHomeHint.alpha = 0.85f
+    handler.removeCallbacks(hintFade); handler.postDelayed(hintFade, 6000L)
 }
 
 override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -158,8 +178,7 @@ override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
             val dx = ev.x - startX; val dy = ev.y - startY
             if (swipeMode == 0) {
                 if (!isDrawerOpen && !isQsOpen && dy < -24f && abs(dy) > abs(dx) * 1.1f) {
-                    swipeMode = 1
-                    beginDrawerSwipeOpen()
+                    swipeMode = 1; beginDrawerSwipeOpen()
                 } else if (isDrawerOpen && dy > 24f && abs(dy) > abs(dx) * 1.1f && !b.rvApps.canScrollVertically(-1)) {
                     swipeMode = 2
                     b.drawerContainer.animate().cancel()
@@ -176,7 +195,7 @@ override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
                 val dt = (SystemClock.uptimeMillis() - downTime).coerceAtLeast(1L)
                 val vel = (-dy) / (dt / 1000f)
                 val threshold = resources.displayMetrics.heightPixels.toFloat() * 0.14f
-                if (ev.action == MotionEvent.ACTION_UP && (-dy > threshold || vel > 1000f)) snapDrawerOpen()
+                if (ev.action == MotionEvent.ACTION_UP && (-dy > threshold || vel > 1000f)) snapDrawerOpen(true)
                 else snapDrawerBackToHome()
                 swipeMode = 0; return true
             } else if (swipeMode == 2) {
@@ -185,10 +204,9 @@ override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
                 val vel = dy / (dt / 1000f)
                 val threshold = resources.displayMetrics.heightPixels.toFloat() * 0.09f
                 if (ev.action == MotionEvent.ACTION_UP && (dy > threshold || vel > 900f)) snapDrawerClosed()
-                else snapDrawerOpen()
+                else snapDrawerOpen(false)
                 swipeMode = 0; return true
             }
-
             val dx = ev.x - startX; val dy = ev.y - startY
             val dt = (SystemClock.uptimeMillis() - downTime).coerceAtLeast(1L)
             val velocityY = dy / (dt / 1000f)
@@ -207,8 +225,7 @@ override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
 private fun beginDrawerSwipeOpen() {
     if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
     hideKeyboard(); b.etSearch.clearFocus()
-    b.drawerContainer.animate().cancel()
-    b.homeContainer.animate().cancel()
+    b.drawerContainer.animate().cancel(); b.homeContainer.animate().cancel()
     b.rvApps.scrollToPosition(0)
     b.drawerContainer.visibility = View.VISIBLE
     b.drawerContainer.translationY = drawerHeight()
@@ -244,30 +261,28 @@ private fun updateDrawerCloseSwipe(dy: Float) {
     b.homeContainer.translationY = -dp(16) + dp(16) * p
 }
 
-private fun snapDrawerOpen() {
+private fun snapDrawerOpen(playStagger: Boolean = false) {
     val wasClosed = !isDrawerOpen
     isDrawerOpen = true
-    b.drawerContainer.animate().cancel()
-    b.homeContainer.animate().cancel()
+    b.drawerContainer.animate().cancel(); b.homeContainer.animate().cancel()
     b.drawerContainer.visibility = View.VISIBLE
     b.drawerContainer.animate().translationY(0f).alpha(1f).scaleX(1f).scaleY(1f).setDuration(230L).setInterpolator(iosEase).start()
     b.homeContainer.animate().scaleX(0.90f).scaleY(0.90f).alpha(0.42f).translationY(-dp(16).toFloat()).setDuration(230L).setInterpolator(iosEase).start()
-    if (wasClosed) { appAdapter.playEntrance(); haptic(16L) }
+    if (playStagger) appAdapter.playEntrance()
+    if (wasClosed) haptic(16L)
 }
 
 private fun snapDrawerBackToHome() {
-    b.drawerContainer.animate().cancel()
+    b.drawerContainer.animate().cancel(); b.homeContainer.animate().cancel()
     b.drawerContainer.animate().translationY(drawerHeight()).alpha(0f).scaleX(0.95f).scaleY(0.95f).setDuration(190L).setInterpolator(smooth)
         .withEndAction { if (!isDrawerOpen) b.drawerContainer.visibility = View.GONE }.start()
-    b.homeContainer.animate().cancel()
     b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).translationY(0f).setDuration(210L).setInterpolator(soft).start()
     haptic(8L)
 }
 
 private fun snapDrawerClosed() {
     isDrawerOpen = false; hideKeyboard(); b.etSearch.clearFocus()
-    b.drawerContainer.animate().cancel()
-    b.homeContainer.animate().cancel()
+    b.drawerContainer.animate().cancel(); b.homeContainer.animate().cancel()
     b.drawerContainer.animate().translationY(drawerHeight()).alpha(0f).scaleX(0.96f).scaleY(0.96f).setDuration(210L).setInterpolator(smooth)
         .withEndAction {
             b.drawerContainer.visibility = View.GONE
@@ -281,56 +296,52 @@ private fun snapDrawerClosed() {
 }
 
 private fun setupDrawer() {
-    appAdapter = AppAdapter(emptyList(), { app -> haptic(14L); launchPkg(app.packageName) }, { app, v -> startDrawerDrag(app, v) })
-    b.rvApps.layoutManager = GridLayoutManager(this, 4)
-    b.rvApps.adapter = appAdapter
-    b.rvApps.itemAnimator?.addDuration = 160L
-    b.rvApps.itemAnimator?.moveDuration = 160L
-    b.etSearch.setOnDragListener { _, _ -> true }
-    b.btnCloseDrawer.setOnClickListener { haptic(14L); closeDrawer() }
-    b.etSearch.addTextChangedListener(object : TextWatcher {
-        override fun beforeTextChanged(s: CharSequence?, a: Int, c: Int, d: Int) {}
-        override fun onTextChanged(s: CharSequence?, a: Int, c: Int, d: Int) { filterApps(s?.toString().orEmpty()) }
-        override fun afterTextChanged(s: Editable?) {}
+    appAdapter = AppAdapter(emptyList(), { app -> haptic(14L); launchPkg(app.packageName) }, { app, v -> startDrawerDrag(app, v)
     })
-}
+       b.rvApps.layoutManager = GridLayoutManager(this, 4)
+       b.rvApps.adapter = appAdapter
+       b.rvApps.itemAnimator?.addDuration = 160L
+       b.rvApps.itemAnimator?.moveDuration = 160L
+       b.etSearch.setOnDragListener { _, _ -> true }
+       b.btnCloseDrawer.setOnClickListener { haptic(14L); closeDrawer() }
+       b.etSearch.addTextChangedListener(object : TextWatcher {
+           override fun beforeTextChanged(s: CharSequence?, a: Int, c: Int, d: Int) {}
+           override fun onTextChanged(s: CharSequence?, a: Int, c: Int, d: Int) { filterApps(s?.toString().orEmpty()) }
+           override fun afterTextChanged(s: Editable?) {}
+       })
+   }
 
-private fun startDrawerDrag(app: AppInfo, view: View) {
-    haptic(22L); hideKeyboard(); b.etSearch.clearFocus()
-    drawerDragActive = true; dropHandled = false
-    b.drawerContainer.animate().cancel()
-    b.drawerContainer.animate().translationY(b.drawerContainer.height.toFloat() * 1.05f).alpha(0.12f).setDuration(220L).setInterpolator(smooth).start()
-    val data = ClipData.newIntent("phantom_pin", Intent())
-    val shadow = View.DragShadowBuilder(view)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) view.startDragAndDrop(data, shadow, app, 0)
-    else { @Suppress("DEPRECATION") view.startDrag(data, shadow, app, 0) }
-}
+   private fun startDrawerDrag(app: AppInfo, view: View) {
+       haptic(22L); hideKeyboard(); b.etSearch.clearFocus()
+       drawerDragActive = true; dropHandled = false
+       b.drawerContainer.animate().cancel()
+       b.drawerContainer.animate().translationY(b.drawerContainer.height.toFloat() * 1.05f).alpha(0.12f).setDuration(220L).setInterpolator(smooth).start()
+       val data = ClipData.newIntent("phantom_pin", Intent())
+       val shadow = View.DragShadowBuilder(view)
+       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) view.startDragAndDrop(data, shadow, app, 0)
+       else { @Suppress("DEPRECATION") view.startDrag(data, shadow, app, 0) }
+   }
 
-private fun openDrawer() {
-    if (isDrawerOpen) return
-    if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
-    hideKeyboard(); b.etSearch.clearFocus()
-    b.rvApps.scrollToPosition(0)
-    b.drawerContainer.animate().cancel()
-    b.drawerContainer.visibility = View.VISIBLE
-    b.drawerContainer.alpha = 0f
-    b.drawerContainer.translationY = dp(80).toFloat()
-    b.drawerContainer.scaleX = 0.95f; b.drawerContainer.scaleY = 0.95f
-    appAdapter.updateList(currentDrawerList(), withEntrance = true)
-    snapDrawerOpen()
-}
+   private fun openDrawer() {
+       if (isDrawerOpen) return
+       if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
+       hideKeyboard(); b.etSearch.clearFocus()
+       b.rvApps.scrollToPosition(0)
+       b.drawerContainer.animate().cancel()
+       b.drawerContainer.visibility = View.VISIBLE
+       b.drawerContainer.alpha = 0f; b.drawerContainer.translationY = dp(80).toFloat()
+       b.drawerContainer.scaleX = 0.95f; b.drawerContainer.scaleY = 0.95f
+       appAdapter.updateList(currentDrawerList(), withEntrance = true)
+       snapDrawerOpen()
+   }
 
-private fun closeDrawer() {
-    if (!isDrawerOpen) return
-    snapDrawerClosed()
-}
+   private fun closeDrawer() { if (isDrawerOpen) snapDrawerClosed() }
 
-private fun currentDrawerList(): List<AppInfo> {
-    val q = b.etSearch.text?.toString()?.trim()?.lowercase().orEmpty()
-    return if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(q) }
-}
-
-private fun setupQs() {
+   private fun currentDrawerList(): List<AppInfo> {
+       val q = b.etSearch.text?.toString()?.trim()?.lowercase().orEmpty()
+       return if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(q) }
+   }
+   private fun setupQs() {
     b.btnCloseQs.setOnClickListener { closeQs() }
     b.btnCloseQsBottom.setOnClickListener { closeQs() }
     b.btnQsSettings.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_SETTINGS), "Settings unavailable") }
@@ -366,6 +377,13 @@ private fun openQs() {
     b.qsContainer.visibility = View.VISIBLE; b.qsContainer.alpha = 0f; b.qsContainer.translationY = -h * 0.75f
     b.qsContainer.animate().alpha(1f).translationY(0f).setDuration(340L).setInterpolator(iosEase).start()
     b.homeContainer.animate().scaleX(0.92f).scaleY(0.92f).alpha(0.55f).setDuration(280L).setInterpolator(iosEase).start()
+
+    val tiles = listOf<View>(b.tileWifiBig, b.tileBluetooth, b.tileFlashlight, b.tileAirplane, b.tileRotate, b.tileSound)
+    tiles.forEachIndexed { i, v ->
+        v.alpha = 0f; v.translationY = 20f; v.scaleX = 0.92f; v.scaleY = 0.92f
+        v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+            .setStartDelay(60L + i * 26L).setDuration(280L).setInterpolator(bouncy).start()
+    }
     haptic(18L)
 }
 
@@ -396,7 +414,7 @@ private fun fillNotifications() {
     }
     if (count == 0) {
         addNotifCard("Phantom Control Center", "Pull down anytime for Realme-style quick toggles & brightness.")
-        addNotifCard("Battery & System", "ColorOS smooth mode active • All services normal")
+        addNotifCard("Battery & System", "ColorOS smooth mode active • $batteryPct% remaining")
         addNotifCard("Tip: Free Placement", "Drawer se app drag karke Home pe kahin bhi drop karo.")
     }
 }
@@ -411,39 +429,50 @@ private fun addNotifCard(title: String, body: String) {
     card.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 18 }
     b.llNotifications.addView(card)
 }
+private fun setupDock() {
+    b.dockPhone.setImageDrawable(resolveIntentIcon(Intent(Intent.ACTION_DIAL)))
+    b.dockMessages.setImageDrawable(resolveIntentIcon(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING)))
+    b.dockBrowser.setImageDrawable(resolveIntentIcon(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"))))
+    b.dockCamera.setImageDrawable(resolveIntentIcon(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)))
+    b.dockDrawer.setImageResource(R.drawable.ic_drawer_grid)
 
-    private fun bounce(v: View) {
-        v.animate().scaleX(0.82f).scaleY(0.82f).setDuration(70L).withEndAction {
-            v.animate().scaleX(1f).scaleY(1f).setDuration(240L).setInterpolator(bouncy).start()
-        }.start()
-        haptic(14L)
-    }
+    b.dockPhone.setOnClickListener { dockTap(it); openIntent(Intent(Intent.ACTION_DIAL), "Dialer not found") }
+    b.dockMessages.setOnClickListener { dockTap(it); openIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING), "Messages not found") }
+    b.dockBrowser.setOnClickListener { dockTap(it); openIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")), "Browser not found") }
+    b.dockCamera.setOnClickListener { dockTap(it); openIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Camera not found") }
+    b.dockDrawer.setOnClickListener { dockTap(it); openDrawer() }
+}
 
-    private fun toggleTorch() {
-        try {
-            val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: return
-            isTorchOn = !isTorchOn; cm.setTorchMode(id, isTorchOn)
-            b.tileFlashlight.setBackgroundResource(if (isTorchOn) R.drawable.bg_bento_tile_active else R.drawable.bg_bento_tile)
-        } catch (_: Exception) { Toast.makeText(this, "Flashlight unavailable", Toast.LENGTH_SHORT).show() }
-    }
+private fun resolveIntentIcon(intent: Intent): Drawable {
+    return try {
+        val ri = packageManager.resolveActivity(intent, 0)
+        if (ri != null) ri.loadIcon(packageManager) else packageManager.defaultActivityIcon
+    } catch (_: Exception) { packageManager.defaultActivityIcon }
+}
 
-    private fun expandShade() {
-        try {
-            val s = getSystemService(Context.STATUS_BAR_SERVICE)
-            s.javaClass.getMethod("expandNotificationsPanel").invoke(s)
-            closeQs()
-        } catch (_: Exception) { Toast.makeText(this, "Pull down from status bar", Toast.LENGTH_SHORT).show() }
-    }
+private fun bounce(v: View) {
+    v.animate().scaleX(0.82f).scaleY(0.82f).setDuration(70L).withEndAction {
+        v.animate().scaleX(1f).scaleY(1f).setDuration(240L).setInterpolator(bouncy).start()
+    }.start()
+    haptic(14L)
+}
 
-    private fun setupDock() {
-        b.dockPhone.setOnClickListener { dockTap(it); openIntent(Intent(Intent.ACTION_DIAL), "Dialer not found") }
-        b.dockMessages.setOnClickListener { dockTap(it); openIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING), "Messages not found") }
-        b.dockBrowser.setOnClickListener { dockTap(it); openIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")), "Browser not found") }
-        b.dockCamera.setOnClickListener { dockTap(it); openIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Camera not found") }
-        b.dockDrawer.setOnClickListener { dockTap(it); openDrawer() }
-    }
+private fun toggleTorch() {
+    try {
+        val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: return
+        isTorchOn = !isTorchOn; cm.setTorchMode(id, isTorchOn)
+        b.tileFlashlight.setBackgroundResource(if (isTorchOn) R.drawable.bg_bento_tile_active else R.drawable.bg_bento_tile)
+    } catch (_: Exception) { Toast.makeText(this, "Flashlight unavailable", Toast.LENGTH_SHORT).show() }
+}
 
+private fun expandShade() {
+    try {
+        val s = getSystemService(Context.STATUS_BAR_SERVICE)
+        s.javaClass.getMethod("expandNotificationsPanel").invoke(s)
+        closeQs()
+    } catch (_: Exception) { Toast.makeText(this, "Pull down from status bar", Toast.LENGTH_SHORT).show() }
+}
     private fun loadApps() {
         val pm = packageManager
         allApps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
@@ -467,8 +496,7 @@ private fun addNotifCard(title: String, body: String) {
             isDrawerOpen = false
             b.drawerContainer.animate().cancel()
             b.drawerContainer.visibility = View.GONE
-            b.drawerContainer.translationY = 0f
-            b.drawerContainer.alpha = 1f
+            b.drawerContainer.translationY = 0f; b.drawerContainer.alpha = 1f
             b.drawerContainer.scaleX = 1f; b.drawerContainer.scaleY = 1f
             b.homeContainer.animate().cancel()
             b.homeContainer.scaleX = 1f; b.homeContainer.scaleY = 1f
@@ -515,6 +543,7 @@ private fun addNotifCard(title: String, body: String) {
     override fun onDestroy() {
         super.onDestroy()
         handler.removeCallbacks(ticker)
+        try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
         if (isTorchOn) try {
             val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
             cm.cameraIdList.firstOrNull()?.let { cm.setTorchMode(it, false) }
