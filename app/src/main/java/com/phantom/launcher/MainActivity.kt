@@ -1,10 +1,7 @@
 package com.phantom.launcher
 
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -35,13 +32,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var appAdapter: AppAdapter
     private val handler = Handler(Looper.getMainLooper())
     private var allApps: List<AppInfo> = emptyList()
-    private var isDarkPowerOn = false
     private var isDrawerOpen = false
-    private var pulseAnimator: ObjectAnimator? = null
 
     private var gestureStartX = 0f
     private var gestureStartY = 0f
     private var isSwiping = false
+
+    private val spring = OvershootInterpolator(1.15f)
+    private val smooth = DecelerateInterpolator(1.6f)
 
     private val timeRunnable = object : Runnable {
         override fun run() {
@@ -59,23 +57,48 @@ class MainActivity : AppCompatActivity() {
 
         setupDrawer()
         setupDock()
-        setupDarkPowerMode()
         loadInstalledApps()
-
-        // Clock entrance animation
-        binding.tvTime.alpha = 0f
-        binding.tvTime.translationY = -30f
-        binding.tvTime.animate()
-            .alpha(1f)
-            .translationY(0f)
-            .setDuration(500)
-            .setInterpolator(DecelerateInterpolator())
-            .start()
+        playEntranceAnimations()
 
         handler.post(timeRunnable)
     }
 
-    // 🔥 Fixed Swipe Gesture Handling (works over buttons & RecyclerView)
+    private fun playEntranceAnimations() {
+        // Clock widget drops in with spring
+        binding.clockCard.alpha = 0f
+        binding.clockCard.translationY = -50f
+        binding.clockCard.scaleX = 0.9f
+        binding.clockCard.scaleY = 0.9f
+        binding.clockCard.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setStartDelay(80L)
+            .setDuration(450L)
+            .setInterpolator(spring)
+            .start()
+
+        // Dock rises up
+        binding.llDock.alpha = 0f
+        binding.llDock.translationY = 90f
+        binding.llDock.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setStartDelay(160L)
+            .setDuration(420L)
+            .setInterpolator(spring)
+            .start()
+
+        // Swipe hint gentle pulse
+        binding.tvSwipeHint.animate()
+            .alpha(0.4f)
+            .setStartDelay(700L)
+            .setDuration(900L)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.action) {
             MotionEvent.ACTION_DOWN -> {
@@ -96,14 +119,12 @@ class MainActivity : AppCompatActivity() {
                 val absDx = abs(dx)
                 val absDy = abs(dy)
 
-                if (absDy > absDx && absDy > 100f) {
-                    if (!isDrawerOpen && dy < -100f) {
-                        // Swipe UP -> Open App Drawer
+                if (absDy > absDx && absDy > 95f) {
+                    if (!isDrawerOpen && dy < -95f) {
                         openDrawer()
                         isSwiping = false
                         return true
-                    } else if (isDrawerOpen && dy > 100f) {
-                        // Swipe DOWN -> Close Drawer (only if grid is at top)
+                    } else if (isDrawerOpen && dy > 95f) {
                         if (!binding.rvApps.canScrollVertically(-1)) {
                             closeDrawer()
                             isSwiping = false
@@ -117,22 +138,24 @@ class MainActivity : AppCompatActivity() {
                     return true
                 }
             }
-            MotionEvent.ACTION_CANCEL -> {
-                isSwiping = false
-            }
+            MotionEvent.ACTION_CANCEL -> isSwiping = false
         }
         return super.dispatchTouchEvent(ev)
     }
 
     private fun setupDrawer() {
-        appAdapter = AppAdapter(emptyList()) { app, _ ->
+        appAdapter = AppAdapter(emptyList()) { app ->
+            triggerSoftHaptic(14L)
             launchAppByPackage(app.packageName)
         }
         binding.rvApps.layoutManager = GridLayoutManager(this, 4)
         binding.rvApps.adapter = appAdapter
         binding.rvApps.itemAnimator?.addDuration = 180L
 
-        binding.btnCloseDrawer.setOnClickListener { closeDrawer() }
+        binding.btnCloseDrawer.setOnClickListener {
+            triggerSoftHaptic(14L)
+            closeDrawer()
+        }
 
         binding.etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -168,88 +191,38 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupDarkPowerMode() {
-        binding.btnDarkPower.setOnClickListener {
-            isDarkPowerOn = !isDarkPowerOn
-            if (isDarkPowerOn) {
-                binding.btnDarkPower.text = "DARK POWER ACTIVE"
-                binding.tvPowerBanner.visibility = View.VISIBLE
-                binding.tvPowerBanner.alpha = 0f
-                binding.tvPowerBanner.scaleX = 0.7f
-                binding.tvPowerBanner.scaleY = 0.7f
-                binding.tvPowerBanner.animate()
-                    .alpha(1f)
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(280)
-                    .setInterpolator(OvershootInterpolator())
-                    .start()
-
-                startPowerPulse()
-                triggerGamingHaptic()
-            } else {
-                binding.btnDarkPower.text = "DARK POWER MODE"
-                binding.tvPowerBanner.visibility = View.GONE
-                pulseAnimator?.cancel()
-                pulseAnimator = null
-                binding.powerOverlay.alpha = 1f
-                binding.powerOverlay.setBackgroundColor(Color.TRANSPARENT)
-                triggerShortHaptic(40L)
-            }
-
-            binding.btnDarkPower.animate()
-                .scaleX(0.92f).scaleY(0.92f).setDuration(70)
-                .withEndAction {
-                    binding.btnDarkPower.animate()
-                        .scaleX(1f).scaleY(1f).setDuration(140)
-                        .setInterpolator(OvershootInterpolator())
-                        .start()
-                }.start()
-        }
-    }
-
-    private fun startPowerPulse() {
-        pulseAnimator?.cancel()
-        binding.powerOverlay.setBackgroundColor(Color.argb(45, 255, 59, 48))
-        binding.powerOverlay.alpha = 0.4f
-
-        pulseAnimator = ObjectAnimator.ofFloat(
-            binding.powerOverlay,
-            View.ALPHA,
-            0.4f,
-            1f
-        ).apply {
-            duration = 550L
-            repeatMode = ValueAnimator.REVERSE
-            repeatCount = ValueAnimator.INFINITE
-            start()
-        }
-    }
-
     private fun openDrawer() {
         if (isDrawerOpen) return
         isDrawerOpen = true
 
         binding.drawerContainer.visibility = View.VISIBLE
         binding.drawerContainer.alpha = 0f
-        binding.drawerContainer.translationY = 160f
+        binding.drawerContainer.translationY = 180f
         binding.drawerContainer.animate()
             .alpha(1f)
             .translationY(0f)
-            .setDuration(280)
-            .setInterpolator(DecelerateInterpolator())
+            .setDuration(300L)
+            .setInterpolator(smooth)
             .start()
 
-        // iOS-like home scale down parallax
+        // iOS / ColorOS parallax home scale-down
         binding.homeContainer.animate()
-            .scaleX(0.94f)
-            .scaleY(0.94f)
-            .alpha(0.55f)
-            .setDuration(280)
-            .setInterpolator(DecelerateInterpolator())
+            .scaleX(0.90f)
+            .scaleY(0.90f)
+            .alpha(0.45f)
+            .translationY(-24f)
+            .setDuration(300L)
+            .setInterpolator(smooth)
             .start()
 
-        triggerShortHaptic(25L)
+        // Re-trigger staggered app grid entrance
+        appAdapter.updateList(appAdapterApps())
+        triggerSoftHaptic(18L)
+    }
+
+    private fun appAdapterApps(): List<AppInfo> {
+        val q = binding.etSearch.text?.toString()?.trim()?.lowercase().orEmpty()
+        return if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(q) }
     }
 
     private fun closeDrawer() {
@@ -258,25 +231,25 @@ class MainActivity : AppCompatActivity() {
 
         binding.drawerContainer.animate()
             .alpha(0f)
-            .translationY(160f)
-            .setDuration(220)
-            .setInterpolator(DecelerateInterpolator())
+            .translationY(180f)
+            .setDuration(240L)
+            .setInterpolator(smooth)
             .withEndAction {
                 binding.drawerContainer.visibility = View.GONE
                 binding.etSearch.setText("")
             }
             .start()
 
-        // Restore home
         binding.homeContainer.animate()
             .scaleX(1f)
             .scaleY(1f)
             .alpha(1f)
-            .setDuration(220)
-            .setInterpolator(DecelerateInterpolator())
+            .translationY(0f)
+            .setDuration(260L)
+            .setInterpolator(spring)
             .start()
 
-        triggerShortHaptic(18L)
+        triggerSoftHaptic(14L)
     }
 
     private fun loadInstalledApps() {
@@ -300,11 +273,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun filterApps(query: String) {
         val q = query.trim().lowercase()
-        val filtered = if (q.isEmpty()) {
-            allApps
-        } else {
-            allApps.filter { it.label.lowercase().contains(q) }
-        }
+        val filtered = if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(q) }
         appAdapter.updateList(filtered)
     }
 
@@ -331,30 +300,25 @@ class MainActivity : AppCompatActivity() {
 
     private fun animateDockTap(view: View) {
         view.animate()
-            .scaleX(0.8f).scaleY(0.8f).setDuration(60)
+            .scaleX(0.78f)
+            .scaleY(0.78f)
+            .setDuration(65L)
             .withEndAction {
-                view.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                view.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(180L)
+                    .setInterpolator(spring)
+                    .start()
             }
             .start()
-        triggerShortHaptic(18L)
+        triggerSoftHaptic(12L)
     }
 
-    private fun triggerGamingHaptic() {
+    private fun triggerSoftHaptic(ms: Long) {
         val vibrator = getVibrator()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(
-                VibrationEffect.createWaveform(longArrayOf(0, 50, 35, 110), -1)
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(140L)
-        }
-    }
-
-    private fun triggerShortHaptic(ms: Long) {
-        val vibrator = getVibrator()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+            vibrator.vibrate(VibrationEffect.createOneShot(ms, 140))
         } else {
             @Suppress("DEPRECATION")
             vibrator.vibrate(ms)
@@ -374,7 +338,6 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         handler.removeCallbacks(timeRunnable)
-        pulseAnimator?.cancel()
     }
 
     @Deprecated("Deprecated in Java")
@@ -382,6 +345,5 @@ class MainActivity : AppCompatActivity() {
         if (isDrawerOpen) {
             closeDrawer()
         }
-        // Otherwise stay on home
     }
 }
