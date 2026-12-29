@@ -42,6 +42,7 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
     private var pressed: CanvasItem? = null
     private var dragging: CanvasItem? = null
     private var longPressFired = false
+    private var menuShown = false
     private var downX = 0f
     private var downY = 0f
 
@@ -49,11 +50,14 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
         val item = pressed ?: return@Runnable
         longPressFired = true
         dragging = item
+        menuShown = true
         bringChildToFront(item.root)
         item.card.cardElevation = dp(10f)
         item.root.animate().cancel()
-        item.root.animate().scaleX(1.12f).scaleY(1.12f).alpha(0.96f).setDuration(140L).setInterpolator(bouncy).start()
+        item.root.animate().scaleX(1.14f).scaleY(1.14f).alpha(0.96f)
+            .setDuration(140L).setInterpolator(bouncy).start()
         onHaptic?.invoke(30L)
+        onRequestContextMenu?.invoke(item.app)
     }
 
     init { clipChildren = false; clipToPadding = false; setWillNotDraw(false) }
@@ -65,17 +69,14 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
         handler.removeCallbacks(longPress)
         pressed?.let { resetItem(it) }
         dragging?.let { resetItem(it) }
-        pressed = null; dragging = null; longPressFired = false
+        pressed = null; dragging = null; longPressFired = false; menuShown = false
     }
 
     fun cancelTouch() {
         handler.removeCallbacks(longPress)
         dragging?.let { resetItem(it) }
-        pressed?.let {
-            it.root.animate().cancel()
-            it.root.scaleX = 1f; it.root.scaleY = 1f
-        }
-        dragging = null; pressed = null; longPressFired = false
+        pressed?.let { resetItem(it) }
+        dragging = null; pressed = null; longPressFired = false; menuShown = false
     }
 
     private fun resetItem(it: CanvasItem) {
@@ -218,7 +219,7 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
                 handler.removeCallbacks(longPress)
-                downX = event.x; downY = event.y; dragging = null; longPressFired = false
+                downX = event.x; downY = event.y; dragging = null; longPressFired = false; menuShown = false
                 pressed = findItemAt(event.x, event.y)
                 pressed?.let {
                     it.root.animate().cancel()
@@ -230,15 +231,19 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
                 val dist = hypot((event.x - downX).toDouble(), (event.y - downY).toDouble())
                 val item = dragging
                 if (item != null && longPressFired) {
-                    item.root.translationX = event.x - downX
-                    item.root.translationY = event.y - downY
-                } else if (item == null) {
-                    if (dist > slop) {
-                        handler.removeCallbacks(longPress)
-                        pressed?.let {
-                            it.root.animate().cancel()
-                            it.root.animate().scaleX(1f).scaleY(1f).setDuration(140L).setInterpolator(softSpring).start()
+                    if (dist > dp(14f)) {
+                        if (menuShown) {
+                            menuShown = false
+                            onDismissContextMenu?.invoke()
                         }
+                        item.root.translationX = event.x - downX
+                        item.root.translationY = event.y - downY
+                    }
+                } else if (pressed != null) {
+                    // 1.5 sec hold ke liye 42dp tak jitter allow
+                    if (dist > dp(42f)) {
+                        handler.removeCallbacks(longPress)
+                        pressed?.let { resetItem(it) }
                         pressed = null
                     }
                 }
@@ -248,24 +253,22 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
                 val dist = hypot((event.x - downX).toDouble(), (event.y - downY).toDouble())
                 val dragged = dragging
                 if (longPressFired && dragged != null) {
-                    if (event.action == MotionEvent.ACTION_UP && dist <= slop * 1.5f) {
+                    if (event.action == MotionEvent.ACTION_UP && dist <= dp(14f)) {
                         resetItem(dragged)
-                        onHaptic?.invoke(18L)
-                        onRequestContextMenu?.invoke(dragged.app)
+                        // Menu already open hai
                     } else if (event.action == MotionEvent.ACTION_UP) {
+                        if (menuShown) { menuShown = false; onDismissContextMenu?.invoke() }
                         finishDrag(dragged, event.x, event.y)
                     } else {
                         resetItem(dragged)
+                        if (menuShown) { menuShown = false; onDismissContextMenu?.invoke() }
                     }
                     dragging = null
-                } else if (dragged != null) {
-                    finishDrag(dragged, event.x, event.y)
-                    dragging = null
-                } else {
+                } else if (pressed != null) {
                     val tapped = pressed
                     tapped?.let {
                         it.root.animate().cancel()
-                        it.root.animate().scaleX(1f).scaleY(1f).setDuration(210L).setInterpolator(softSpring).start()
+                        it.root.animate().scaleX(1f).scaleY(1f).setDuration(180L).setInterpolator(softSpring).start()
                         if (event.action == MotionEvent.ACTION_UP && !longPressFired) onOpenApp?.invoke(it.app)
                     }
                 }
@@ -280,9 +283,6 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
         val centerY = item.root.top + (upY - downY) + item.root.height / 2f
         resetItem(item)
 
-        if (centerY < -30f || centerY > height + 30f) {
-            items.remove(item); removeView(item.root); saveAllPinned(); onHaptic?.invoke(18L); requestLayout(); return
-        }
         val newCol = ((centerX - padSide) / cellW.coerceAtLeast(1f)).toInt().coerceIn(0, cols - 1)
         val newRow = ((centerY - padTop) / cellH.coerceAtLeast(1f)).toInt().coerceIn(0, rows - 1)
         val occ = items.firstOrNull { it !== item && it.col == newCol && it.row == newRow }
