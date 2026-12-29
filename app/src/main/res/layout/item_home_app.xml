@@ -35,9 +35,9 @@
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
-        android:textColor="#FFFFFF"
-        android:textSize="11sp"
         android:shadowColor="#99000000"
         android:shadowDy="2"
-        android:shadowRadius="4" />
+        android:shadowRadius="4"
+        android:textColor="#FFFFFF"
+        android:textSize="11sp" />
 </LinearLayout>
