@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:fillColor="#000000"
+        android:pathData="M0,0h108v108h-108z" />
+
+    <!-- Trail 2 (far) -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-6"
+        android:translateX="20"
+        android:translateY="-15">
+        <path
+            android:fillColor="#804A1B36"
+            android:pathData="M30,18 H64 C78,18 88,26 88,39 C88,52 78,60 64,60 H50 V90 H30 Z M50,33 V45 H62 C67,45 70,42 70,39 C70,36 67,33 62,33 Z" />
+    </group>
+
+    <!-- Trail 1 (near) -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-6"
+        android:translateX="10"
+        android:translateY="-7">
+        <path
+            android:fillColor="#B8863361"
+            android:pathData="M30,18 H64 C78,18 88,26 88,39 C88,52 78,60 64,60 H50 V90 H30 Z M50,33 V45 H62 C67,45 70,42 70,39 C70,36 67,33 62,33 Z" />
+    </group>
+
+    <!-- Front Yellow P -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-6">
+        <path
+            android:fillColor="#FFF7D800"
+            android:pathData="M30,18 H64 C78,18 88,26 88,39 C88,52 78,60 64,60 H50 V90 H30 Z M50,33 V45 H62 C67,45 70,42 70,39 C70,36 67,33 62,33 Z" />
+    </group>
+</vector>
