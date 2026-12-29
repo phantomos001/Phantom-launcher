@@ -232,16 +232,12 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
                 val item = dragging
                 if (item != null && longPressFired) {
                     if (dist > dp(14f)) {
-                        if (menuShown) {
-                            menuShown = false
-                            onDismissContextMenu?.invoke()
-                        }
+                        if (menuShown) { menuShown = false; onDismissContextMenu?.invoke() }
                         item.root.translationX = event.x - downX
                         item.root.translationY = event.y - downY
                     }
                 } else if (pressed != null) {
-                    // 1.5 sec hold ke liye 42dp tak jitter allow
-                    if (dist > dp(42f)) {
+                    if (dist > dp(24f)) {
                         handler.removeCallbacks(longPress)
                         pressed?.let { resetItem(it) }
                         pressed = null
@@ -255,7 +251,6 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
                 if (longPressFired && dragged != null) {
                     if (event.action == MotionEvent.ACTION_UP && dist <= dp(14f)) {
                         resetItem(dragged)
-                        // Menu already open hai
                     } else if (event.action == MotionEvent.ACTION_UP) {
                         if (menuShown) { menuShown = false; onDismissContextMenu?.invoke() }
                         finishDrag(dragged, event.x, event.y)
