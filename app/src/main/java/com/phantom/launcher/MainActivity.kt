@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.net.Uri
@@ -103,7 +102,7 @@ class MainActivity : AppCompatActivity() {
             .setDuration(400L).setInterpolator(spring).start()
     }
 
-    // Swipe DOWN -> Realme Control Center | Swipe UP -> Drawer
+    // Swipe DOWN -> Control Center | Swipe UP -> Drawer
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.action) {
             MotionEvent.ACTION_DOWN -> {
@@ -117,22 +116,18 @@ class MainActivity : AppCompatActivity() {
                 val absDy = abs(dy)
 
                 if (absDy > absDx && absDy > 85f) {
-                    // Swipe down on Home -> Control Center
                     if (!isQsOpen && !isDrawerOpen && dy > 85f) {
                         openControlCenter()
                         return true
                     }
-                    // Swipe up inside Control Center -> Close
                     if (isQsOpen && dy < -80f) {
                         closeControlCenter()
                         return true
                     }
-                    // Swipe up on Home -> Drawer
                     if (!isDrawerOpen && !isQsOpen && dy < -85f) {
                         openDrawer()
                         return true
                     }
-                    // Swipe down inside Drawer -> Close
                     if (isDrawerOpen && dy > 85f) {
                         if (!binding.rvApps.canScrollVertically(-1)) {
                             closeDrawer()
@@ -185,9 +180,11 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    // Native Drag & Drop from Drawer
     private fun startAppDrag(app: AppInfo, view: View) {
         triggerSoftHaptic(20L)
+        showDropZone()
+        binding.drawerContainer.animate().alpha(0.25f).setDuration(180L).start()
+
         val data = ClipData.newPlainText("pkg", app.packageName)
         val shadow = View.DragShadowBuilder(view)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -219,6 +216,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 DragEvent.ACTION_DRAG_ENDED -> {
                     hideDropZone()
+                    binding.drawerContainer.alpha = 1f
                     true
                 }
                 else -> true
@@ -252,7 +250,6 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "${app.label} pinned to Home", Toast.LENGTH_SHORT).show()
     }
 
-    // Home Grid: Long-press drag to reorder + drag to top drop zone to remove
     private fun setupHomeGridWithDragDrop() {
         homeAppAdapter = HomeAppAdapter(
             mutableListOf(),
@@ -309,7 +306,6 @@ class MainActivity : AppCompatActivity() {
         homeAppAdapter.updateList(list)
     }
 
-    // REALME CONTROL CENTER
     private fun setupControlCenter() {
         binding.btnCloseQs.setOnClickListener { closeControlCenter() }
         binding.btnCloseQsBottom.setOnClickListener { closeControlCenter() }
@@ -343,12 +339,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.tileAirplane.setOnClickListener {
             bounceTile(it)
-            try {
-                val intent = Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
-                startActivity(intent)
-            } catch (_: Exception) {
-                Toast.makeText(this, "Airplane mode unavailable", Toast.LENGTH_SHORT).show()
-            }
+            openSystemIntent(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), "Airplane mode unavailable")
         }
 
         binding.tileRotate.setOnClickListener {
@@ -364,7 +355,6 @@ class MainActivity : AppCompatActivity() {
             openSystemIntent(Intent(Settings.ACTION_SOUND_SETTINGS), "Sound settings unavailable")
         }
 
-        // Real-time Brightness Slider
         binding.seekBrightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) {
@@ -440,7 +430,6 @@ class MainActivity : AppCompatActivity() {
     private fun populateNotifications() {
         binding.llNotifications.removeAllViews()
 
-        // Try real notifications if NotificationListenerService connected
         val listener = PhantomNotificationListener.instance
         var count = 0
         if (listener != null) {
@@ -560,4 +549,16 @@ class MainActivity : AppCompatActivity() {
         }
         binding.dockMessages.setOnClickListener {
             animateDockTap(it)
-            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING)
+            openSystemIntent(intent, "Messages app not found")
+        }
+        binding.dockBrowser.setOnClickListener {
+            animateDockTap(it)
+            openSystemIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")), "Browser not found")
+        }
+        binding.dockCamera.setOnClickListener {
+            animateDockTap(it)
+            openSystemIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Camera not found")
+        }
+        binding.dockDrawer.setOnClickListener {
+            animateDockT
