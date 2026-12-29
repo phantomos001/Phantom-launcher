@@ -7,33 +7,34 @@
     android:clipToPadding="false"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="6dp">
+    android:padding="5dp">
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/iconCard"
-        android:layout_width="58dp"
-        android:layout_height="58dp"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
         android:clickable="true"
         android:focusable="true"
-        app:cardBackgroundColor="@android:color/transparent"
-        app:cardCornerRadius="18dp"
-        app:cardElevation="0dp"
-        app:strokeWidth="0dp">
+        app:cardBackgroundColor="#22FFFFFF"
+        app:cardCornerRadius="17dp"
+        app:cardElevation="5dp"
+        app:strokeColor="#3DFFFFFF"
+        app:strokeWidth="1dp">
 
         <ImageView
             android:id="@+id/ivAppIcon"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:layout_gravity="center"
-            android:scaleType="fitCenter"
-            android:contentDescription="@null" />
+            android:contentDescription="@null"
+            android:scaleType="fitCenter" />
     </com.google.android.material.card.MaterialCardView>
 
     <TextView
         android:id="@+id/tvAppLabel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
+        android:layout_marginTop="4dp"
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
@@ -41,5 +42,5 @@
         android:shadowDy="2"
         android:shadowRadius="4"
         android:textColor="#FFFFFF"
-        android:textSize="11sp" />
+        android:textSize="10.5sp" />
 </LinearLayout>
