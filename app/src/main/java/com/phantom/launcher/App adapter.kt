@@ -1,7 +1,5 @@
 package com.phantom.launcher
 
-import android.content.ClipData
-import android.os.Build
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -15,11 +13,12 @@ class AppAdapter(
     private val onStartDrag: (AppInfo, View) -> Unit
 ) : RecyclerView.Adapter<AppAdapter.AppViewHolder>() {
 
-    private val spring = OvershootInterpolator(1.15f)
+    private val bouncySpring = OvershootInterpolator(2.2f)
 
     inner class AppViewHolder(val binding: ItemAppBinding) : RecyclerView.ViewHolder(binding.root)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AppViewHolder {
+        parent.clipChildren = false
         val binding = ItemAppBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         return AppViewHolder(binding)
     }
@@ -31,50 +30,54 @@ class AppAdapter(
 
         val root = holder.binding.root
         root.alpha = 0f
-        root.translationY = 42f
-        root.scaleX = 0.85f
-        root.scaleY = 0.85f
+        root.scaleX = 0.55f
+        root.scaleY = 0.55f
+        root.translationY = 30f
         root.animate()
             .alpha(1f)
-            .translationY(0f)
             .scaleX(1f)
             .scaleY(1f)
-            .setStartDelay((position % 12) * 20L)
-            .setDuration(260L)
-            .setInterpolator(spring)
+            .translationY(0f)
+            .setStartDelay((position % 12) * 18L)
+            .setDuration(320L)
+            .setInterpolator(bouncySpring)
             .start()
 
         val card = holder.binding.iconCard
 
         card.setOnClickListener {
             card.animate()
-                .scaleX(0.80f)
-                .scaleY(0.80f)
-                .setDuration(75L)
+                .scaleX(0.72f)
+                .scaleY(0.72f)
+                .translationY(6f)
+                .setDuration(70L)
                 .withEndAction {
                     card.animate()
                         .scaleX(1f)
                         .scaleY(1f)
-                        .setDuration(190L)
-                        .setInterpolator(spring)
+                        .translationY(0f)
+                        .setDuration(260L)
+                        .setInterpolator(bouncySpring)
                         .start()
                     onAppClick(app)
                 }
                 .start()
         }
 
-        // Long-press: Lift & start Drag-and-Drop (NO auto-pin)
         card.setOnLongClickListener { view ->
             view.animate()
-                .scaleX(1.12f)
-                .scaleY(1.12f)
-                .setDuration(110L)
-                .setInterpolator(spring)
+                .scaleX(1.18f)
+                .scaleY(1.18f)
+                .rotation(-3f)
+                .setDuration(130L)
+                .setInterpolator(bouncySpring)
                 .withEndAction {
                     view.animate()
                         .scaleX(1f)
                         .scaleY(1f)
-                        .setDuration(160L)
+                        .rotation(0f)
+                        .setDuration(180L)
+                        .setInterpolator(bouncySpring)
                         .start()
                 }
                 .start()
