@@ -10,79 +10,55 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <!-- Clock Widget -->
-        <TextView
-            android:id="@+id/tvTime"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="76dp"
-            android:shadowColor="#99000000"
-            android:shadowDx="0"
-            android:shadowDy="4"
-            android:shadowRadius="10"
-            android:text="12:00"
-            android:textColor="#FFFFFF"
-            android:textSize="68sp"
-            android:textStyle="bold"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
-
-        <TextView
-            android:id="@+id/tvDate"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="Mon, 28 Dec"
-            android:textColor="#E0FFFFFF"
-            android:textSize="18sp"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tvTime" />
-
-        <!-- Dark Power Mode Overlay Glow -->
+        <!-- Readability scrim -->
         <View
-            android:id="@+id/powerOverlay"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#00FF3B30"
-            android:clickable="false"
-            android:focusable="false" />
+            android:background="@drawable/bg_home_scrim" />
 
-        <!-- Dark Power Button -->
-        <TextView
-            android:id="@+id/btnDarkPower"
+        <!-- ColorOS Glass Clock Widget -->
+        <LinearLayout
+            android:id="@+id/clockCard"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_power_btn"
-            android:clickable="true"
-            android:elevation="10dp"
-            android:focusable="true"
-            android:letterSpacing="0.08"
-            android:paddingHorizontal="28dp"
-            android:paddingVertical="14dp"
-            android:text="DARK POWER MODE"
-            android:textColor="#FFFFFF"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            app:layout_constraintBottom_toBottomOf="parent"
+            android:layout_marginTop="64dp"
+            android:background="@drawable/bg_widget_card"
+            android:elevation="8dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingHorizontal="32dp"
+            android:paddingVertical="20dp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            app:layout_constraintTop_toTopOf="parent">
 
-        <TextView
-            android:id="@+id/tvPowerBanner"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="⚡ DARK POWER ACTIVATED ⚡"
-            android:textColor="#FFFFD800"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:visibility="gone"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/btnDarkPower" />
+            <TextView
+                android:id="@+id/tvTime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="12:00"
+                android:textColor="#FFFFFF"
+                android:textSize="60sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvDate"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Mon, 28 Dec"
+                android:textColor="#E6FFFFFF"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/tvWeather"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="☀ 24°C • Smooth Mode"
+                android:textColor="#B3FFFFFF"
+                android:textSize="13sp" />
+        </LinearLayout>
 
         <!-- Swipe hint -->
         <TextView
@@ -90,23 +66,24 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
-            android:text="Swipe up for all apps"
-            android:textColor="#AAFFFFFF"
+            android:text="Swipe up to open apps"
+            android:textColor="#B3FFFFFF"
             android:textSize="12sp"
             app:layout_constraintBottom_toTopOf="@id/llDock"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent" />
 
-        <!-- Glass Dock -->
+        <!-- ColorOS Glass Dock with colorful tiles -->
         <LinearLayout
             android:id="@+id/llDock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="40dp"
+            android:layout_marginBottom="38dp"
             android:background="@drawable/bg_dock"
+            android:elevation="12dp"
             android:gravity="center"
             android:orientation="horizontal"
-            android:paddingHorizontal="18dp"
+            android:paddingHorizontal="14dp"
             android:paddingVertical="12dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
@@ -116,67 +93,83 @@
                 android:id="@+id/dockPhone"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:layout_marginHorizontal="8dp"
+                android:layout_marginHorizontal="6dp"
+                android:background="@drawable/bg_dock_item"
+                android:backgroundTint="#33FF6B6B"
                 android:clickable="true"
+                android:elevation="4dp"
                 android:focusable="true"
                 android:gravity="center"
                 android:text="📞"
-                android:textSize="24sp" />
+                android:textSize="22sp" />
 
             <TextView
                 android:id="@+id/dockMessages"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:layout_marginHorizontal="8dp"
+                android:layout_marginHorizontal="6dp"
+                android:background="@drawable/bg_dock_item"
+                android:backgroundTint="#334CAF50"
                 android:clickable="true"
+                android:elevation="4dp"
                 android:focusable="true"
                 android:gravity="center"
                 android:text="💬"
-                android:textSize="24sp" />
+                android:textSize="22sp" />
 
             <TextView
                 android:id="@+id/dockBrowser"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:layout_marginHorizontal="8dp"
+                android:layout_marginHorizontal="6dp"
+                android:background="@drawable/bg_dock_item"
+                android:backgroundTint="#333F8CFF"
                 android:clickable="true"
+                android:elevation="4dp"
                 android:focusable="true"
                 android:gravity="center"
                 android:text="🌐"
-                android:textSize="24sp" />
+                android:textSize="22sp" />
 
             <TextView
                 android:id="@+id/dockCamera"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:layout_marginHorizontal="8dp"
+                android:layout_marginHorizontal="6dp"
+                android:background="@drawable/bg_dock_item"
+                android:backgroundTint="#33FFB300"
                 android:clickable="true"
+                android:elevation="4dp"
                 android:focusable="true"
                 android:gravity="center"
                 android:text="📷"
-                android:textSize="24sp" />
+                android:textSize="22sp" />
 
             <TextView
                 android:id="@+id/dockDrawer"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:layout_marginHorizontal="8dp"
+                android:layout_marginHorizontal="6dp"
+                android:background="@drawable/bg_dock_item"
+                android:backgroundTint="#338B5CF6"
                 android:clickable="true"
+                android:elevation="4dp"
                 android:focusable="true"
                 android:gravity="center"
                 android:text="⊞"
                 android:textColor="#FFFFD800"
-                android:textSize="28sp"
+                android:textSize="24sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <!-- APP DRAWER LAYER -->
+    <!-- APP DRAWER SHEET -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/drawerContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#E60B0B10"
+        android:layout_marginTop="26dp"
+        android:background="@drawable/bg_drawer_sheet"
         android:visibility="gone">
 
         <EditText
@@ -184,7 +177,7 @@
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_marginStart="16dp"
-            android:layout_marginTop="28dp"
+            android:layout_marginTop="20dp"
             android:layout_marginEnd="10dp"
             android:background="@drawable/bg_search"
             android:hint="Search apps..."
@@ -203,7 +196,7 @@
             android:id="@+id/btnCloseDrawer"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:layout_marginTop="28dp"
+            android:layout_marginTop="20dp"
             android:layout_marginEnd="12dp"
             android:background="@drawable/bg_search"
             android:clickable="true"
