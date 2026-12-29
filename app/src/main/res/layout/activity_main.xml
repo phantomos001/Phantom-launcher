@@ -18,20 +18,20 @@
             android:id="@+id/clockCard"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="34dp"
+            android:layout_marginTop="48dp"
             android:background="@drawable/bg_widget_card"
-            android:elevation="8dp"
+            android:elevation="10dp"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingHorizontal="28dp"
-            android:paddingVertical="12dp"
+            android:paddingHorizontal="30dp"
+            android:paddingVertical="14dp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
-            <TextView android:id="@+id/tvTime" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="12:00" android:textColor="#FFFFFF" android:textSize="46sp" android:textStyle="bold" />
-            <TextView android:id="@+id/tvDate" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Mon, 28 Dec" android:textColor="#E6FFFFFF" android:textSize="13sp" />
-            <TextView android:id="@+id/tvWeather" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="☀ 24°C • ColorOS Smooth" android:textColor="#B3FFFFFF" android:textSize="12sp" />
+            <TextView android:id="@+id/tvTime" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:text="12:00" android:textColor="#FFFFFF" android:textSize="48sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvDate" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:text="Mon, 28 Dec" android:textColor="#E6FFFFFF" android:textSize="13sp" />
+            <TextView android:id="@+id/tvWeather" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="🔋 85% • ColorOS Smooth" android:textColor="#B8FFFFFF" android:textSize="12sp" />
         </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView
@@ -48,10 +48,11 @@
             android:id="@+id/tvHomeHint"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="Hold &amp; drag app to Home • Swipe up: Drawer • Swipe down: Control Center"
-            android:textColor="#B3FFFFFF"
-            android:textSize="11sp"
+            android:layout_marginBottom="9dp"
+            android:alpha="0.85"
+            android:text="Swipe up for apps • Swipe down for controls"
+            android:textColor="#CCFFFFFF"
+            android:textSize="10.5sp"
             app:layout_constraintBottom_toTopOf="@id/llDock"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent" />
@@ -60,22 +61,23 @@
             android:id="@+id/llDock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="26dp"
+            android:layout_marginBottom="24dp"
             android:background="@drawable/bg_dock"
             android:clipChildren="false"
-            android:elevation="12dp"
+            android:elevation="14dp"
+            android:gravity="center"
             android:orientation="horizontal"
-            android:paddingHorizontal="12dp"
+            android:paddingHorizontal="10dp"
             android:paddingVertical="10dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent">
 
-            <TextView android:id="@+id/dockPhone" android:layout_width="46dp" android:layout_height="46dp" android:layout_marginHorizontal="5dp" android:background="@drawable/bg_dock_item" android:backgroundTint="#33FF6B6B" android:clickable="true" android:gravity="center" android:text="📞" android:textSize="21sp" />
-            <TextView android:id="@+id/dockMessages" android:layout_width="46dp" android:layout_height="46dp" android:layout_marginHorizontal="5dp" android:background="@drawable/bg_dock_item" android:backgroundTint="#334CAF50" android:clickable="true" android:gravity="center" android:text="💬" android:textSize="21sp" />
-            <TextView android:id="@+id/dockBrowser" android:layout_width="46dp" android:layout_height="46dp" android:layout_marginHorizontal="5dp" android:background="@drawable/bg_dock_item" android:backgroundTint="#333F8CFF" android:clickable="true" android:gravity="center" android:text="🌐" android:textSize="21sp" />
-            <TextView android:id="@+id/dockCamera" android:layout_width="46dp" android:layout_height="46dp" android:layout_marginHorizontal="5dp" android:background="@drawable/bg_dock_item" android:backgroundTint="#33FFB300" android:clickable="true" android:gravity="center" android:text="📷" android:textSize="21sp" />
-            <TextView android:id="@+id/dockDrawer" android:layout_width="46dp" android:layout_height="46dp" android:layout_marginHorizontal="5dp" android:background="@drawable/bg_dock_item" android:backgroundTint="#338B5CF6" android:clickable="true" android:gravity="center" android:text="⊞" android:textColor="#FFFFD800" android:textSize="23sp" android:textStyle="bold" />
+            <ImageView android:id="@+id/dockPhone" android:layout_width="50dp" android:layout_height="50dp" android:layout_marginHorizontal="5dp" android:background="@drawable/bg_dock_item" android:backgroundTint="#22FFFFFF" android:clickable="true" android:focusable="true" android:padding="8dp" android:scaleType="centerInside" android:contentDescription="Phone" />
+            <ImageView android:id="@+id/dockMessages" android:layout_width="50dp" android:layout_height="50dp" android:layout_marginHorizontal="5dp" android:background="@drawable/bg_dock_item" android:backgroundTint="#22FFFFFF" android:clickable="true" android:focusable="true" android:padding="8dp" android:scaleType="centerInside" android:contentDescription="Messages" />
+            <ImageView android:id="@+id/dockBrowser" android:layout_width="50dp" android:layout_height="50dp" android:layout_marginHorizontal="5dp" android:background="@drawable/bg_dock_item" android:backgroundTint="#22FFFFFF" android:clickable="true" android:focusable="true" android:padding="8dp" android:scaleType="centerInside" android:contentDescription="Browser" />
+            <ImageView android:id="@+id/dockCamera" android:layout_width="50dp" android:layout_height="50dp" android:layout_marginHorizontal="5dp" android:background="@drawable/bg_dock_item" android:backgroundTint="#22FFFFFF" android:clickable="true" android:focusable="true" android:padding="8dp" android:scaleType="centerInside" android:contentDescription="Camera" />
+            <ImageView android:id="@+id/dockDrawer" android:layout_width="50dp" android:layout_height="50dp" android:layout_marginHorizontal="5dp" android:background="@drawable/bg_dock_item" android:backgroundTint="#33FFD800" android:clickable="true" android:focusable="true" android:padding="10dp" android:scaleType="centerInside" android:contentDescription="All apps" />
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
@@ -104,7 +106,7 @@
             <LinearLayout android:id="@+id/tileWifiBig" android:layout_width="0dp" android:layout_height="150dp" android:layout_marginEnd="8dp" android:layout_weight="2.05" android:background="@drawable/bg_bento_tile_active" android:clickable="true" android:gravity="center_vertical" android:orientation="vertical" android:padding="16dp">
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="📶" android:textSize="30sp" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Wi-Fi" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" />
-                <TextView android:id="@+id/tvWifiSub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Connected" android:textColor="#CCFFFFFF" android:textSize="12sp" />
+                <TextView android:id="@+id/tvWifiSub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Connected" android:textColor="#CCFFFFFF" android:textSize="12sp" />
             </LinearLayout>
             <LinearLayout android:layout_width="0dp" android:layout_height="150dp" android:layout_weight="1.45" android:orientation="vertical">
                 <LinearLayout android:id="@+id/tileBluetooth" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginBottom="6dp" android:layout_weight="1" android:background="@drawable/bg_bento_tile" android:clickable="true" android:gravity="center" android:orientation="horizontal">
@@ -135,7 +137,7 @@
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="10dp" android:background="@drawable/bg_bento_tile" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="14dp">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☀️" android:textSize="18sp" />
-            <SeekBar android:id="@+id/seekBrightness" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginHorizontal="10dp" android:layout_weight="1" android:max="100" android:progress="75" />
+            <SeekBar android:id="@+id/seekBrightness" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginHorizontal="10dp" android:layout_weight="1" android:max="100" android:progress="75" android:progressBackgroundTint="#33FFFFFF" android:progressTint="#FF32ADE6" android:thumbTint="#FFFFFFFF" android:splitTrack="false" />
         </LinearLayout>
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center_vertical" android:orientation="horizontal">
@@ -155,119 +157,25 @@
         android:id="@+id/drawerContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginTop="22dp"
+        android:layout_marginTop="20dp"
         android:background="@drawable/bg_drawer_sheet"
         android:clipChildren="true"
         android:elevation="18dp"
         android:visibility="gone">
 
-        <View
-            android:id="@+id/drawerHeaderMask"
-            android:layout_width="0dp"
-            android:layout_height="98dp"
-            android:background="@drawable/bg_drawer_header"
-            android:elevation="6dp"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+        <View android:id="@+id/drawerHeaderMask" android:layout_width="0dp" android:layout_height="98dp" android:background="@drawable/bg_drawer_header" android:elevation="6dp" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" />
+        <View android:layout_width="42dp" android:layout_height="4dp" android:layout_marginTop="10dp" android:background="@drawable/bg_dock_item" android:backgroundTint="#55FFFFFF" android:elevation="8dp" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" />
 
-        <View
-            android:layout_width="42dp"
-            android:layout_height="4dp"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_dock_item"
-            android:backgroundTint="#55FFFFFF"
-            android:elevation="8dp"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+        <EditText android:id="@+id/etSearch" android:layout_width="0dp" android:layout_height="46dp" android:layout_marginStart="16dp" android:layout_marginTop="24dp" android:layout_marginEnd="10dp" android:background="@drawable/bg_search" android:drawableStart="@drawable/ic_search" android:drawablePadding="8dp" android:drawableTint="#CCFFFFFF" android:elevation="8dp" android:hint="Search apps" android:imeOptions="actionSearch" android:inputType="text" android:paddingStart="14dp" android:paddingEnd="12dp" android:singleLine="true" android:textColor="#FFFFFF" android:textColorHint="#99FFFFFF" android:textSize="15sp" app:layout_constraintEnd_toStartOf="@id/btnCloseDrawer" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" />
 
-        <EditText
-            android:id="@+id/etSearch"
-            android:layout_width="0dp"
-            android:layout_height="46dp"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="24dp"
-            android:layout_marginEnd="10dp"
-            android:background="@drawable/bg_search"
-            android:elevation="8dp"
-            android:hint="Search apps..."
-            android:imeOptions="actionSearch"
-            android:inputType="text"
-            android:paddingHorizontal="16dp"
-            android:singleLine="true"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#99FFFFFF"
-            android:textSize="15sp"
-            app:layout_constraintEnd_toStartOf="@id/btnCloseDrawer"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+        <TextView android:id="@+id/btnCloseDrawer" android:layout_width="46dp" android:layout_height="46dp" android:layout_marginTop="24dp" android:layout_marginEnd="14dp" android:background="@drawable/bg_search" android:clickable="true" android:elevation="8dp" android:gravity="center" android:text="✕" android:textColor="#FFFFFF" android:textSize="17sp" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" />
 
-        <TextView
-            android:id="@+id/btnCloseDrawer"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:layout_marginTop="24dp"
-            android:layout_marginEnd="14dp"
-            android:background="@drawable/bg_search"
-            android:clickable="true"
-            android:elevation="8dp"
-            android:gravity="center"
-            android:text="✕"
-            android:textColor="#FFFFFF"
-            android:textSize="17sp"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+        <TextView android:id="@+id/tvAppCount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="20dp" android:layout_marginTop="76dp" android:elevation="8dp" android:text="All Apps" android:textColor="#B3FFFFFF" android:textSize="12sp" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" />
 
-        <TextView
-            android:id="@+id/tvAppCount"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="20dp"
-            android:layout_marginTop="76dp"
-            android:elevation="8dp"
-            android:text="All Apps"
-            android:textColor="#B3FFFFFF"
-            android:textSize="12sp"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
-
-        <LinearLayout
-            android:id="@+id/dropZoneDrawer"
-            android:layout_width="0dp"
-            android:layout_height="46dp"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="24dp"
-            android:layout_marginEnd="10dp"
-            android:background="@drawable/bg_drop_zone"
-            android:clickable="true"
-            android:elevation="24dp"
-            android:gravity="center"
-            android:orientation="horizontal"
-            android:visibility="gone"
-            app:layout_constraintEnd_toStartOf="@id/btnCloseDrawer"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent">
-
+        <LinearLayout android:id="@+id/dropZoneDrawer" android:layout_width="0dp" android:layout_height="46dp" android:layout_marginStart="16dp" android:layout_marginTop="24dp" android:layout_marginEnd="10dp" android:background="@drawable/bg_drop_zone" android:clickable="true" android:elevation="24dp" android:gravity="center" android:orientation="horizontal" android:visibility="gone" app:layout_constraintEnd_toStartOf="@id/btnCloseDrawer" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="⬇ Drop Here to Pin on Home" android:textColor="#FF32ADE6" android:textSize="13sp" android:textStyle="bold" />
         </LinearLayout>
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvApps"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_marginTop="4dp"
-            android:clipChildren="true"
-            android:clipToPadding="true"
-            android:overScrollMode="never"
-            android:paddingHorizontal="8dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="24dp"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tvAppCount" />
-
+        <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvApps" android:layout_width="0dp" android:layout_height="0dp" android:layout_marginTop="4dp" android:clipChildren="true" android:clipToPadding="true" android:overScrollMode="never" android:paddingHorizontal="8dp" android:paddingTop="4dp" android:paddingBottom="24dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/tvAppCount" />
     </androidx.constraintlayout.widget.ConstraintLayout>
-
 </FrameLayout>
