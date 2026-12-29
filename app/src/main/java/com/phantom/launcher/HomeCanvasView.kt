@@ -39,6 +39,7 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
 
     private val longPressRunnable = Runnable {
         val item = pressedItem ?: return@Runnable
+        if (isDragging) return@Runnable
         isDragging = true
         draggingItem = item
         bringChildToFront(item.root)
@@ -204,7 +205,8 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
-                downX = event.x; downY = event.y; isDragging = false
+                handler.removeCallbacks(longPressRunnable)
+                downX = event.x; downY = event.y; isDragging = false; draggingItem = null
                 pressedItem = findItemAt(event.x, event.y)
                 pressedItem?.let { handler.postDelayed(longPressRunnable, 230L) }
             }
