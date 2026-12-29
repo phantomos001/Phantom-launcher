@@ -1,15 +1,17 @@
 package com.phantom.launcher
 
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import androidx.recyclerview.widget.RecyclerView
 import com.phantom.launcher.databinding.ItemAppBinding
 
 class AppAdapter(
     private var apps: List<AppInfo>,
-    private val onAppClick: (AppInfo, View) -> Unit
+    private val onAppClick: (AppInfo) -> Unit
 ) : RecyclerView.Adapter<AppAdapter.AppViewHolder>() {
+
+    private val spring = OvershootInterpolator(1.15f)
 
     inner class AppViewHolder(val binding: ItemAppBinding) : RecyclerView.ViewHolder(binding.root)
 
@@ -23,14 +25,36 @@ class AppAdapter(
         holder.binding.ivAppIcon.setImageDrawable(app.icon)
         holder.binding.tvAppLabel.text = app.label
 
-        holder.binding.root.setOnClickListener { view ->
-            view.animate()
-                .scaleX(0.82f)
-                .scaleY(0.82f)
-                .setDuration(70)
+        // ColorOS/iOS staggered spring entrance
+        val root = holder.binding.root
+        root.alpha = 0f
+        root.translationY = 46f
+        root.scaleX = 0.84f
+        root.scaleY = 0.84f
+        root.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setStartDelay((position % 12) * 22L)
+            .setDuration(280L)
+            .setInterpolator(spring)
+            .start()
+
+        // Soft squircle press bounce
+        holder.binding.iconCard.setOnClickListener { card ->
+            card.animate()
+                .scaleX(0.80f)
+                .scaleY(0.80f)
+                .setDuration(75L)
                 .withEndAction {
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(110).start()
-                    onAppClick(app, view)
+                    card.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(190L)
+                        .setInterpolator(spring)
+                        .start()
+                    onAppClick(app)
                 }
                 .start()
         }
