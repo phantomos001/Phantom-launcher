@@ -56,6 +56,9 @@ class MainActivity : AppCompatActivity() {
     private var lastTapTime = 0L
     private var lastTapX = 0f
     private var lastTapY = 0f
+    private var currentPage = 0
+    private lateinit var searchBar: TextView
+    private lateinit var pageDots: TextView
 
     private val iosEase = PathInterpolator(0.22f, 1f, 0.36f, 1f)
     private val softSpring = PathInterpolator(0.34f, 1.56f, 0.64f, 1f)
@@ -73,23 +76,103 @@ class MainActivity : AppCompatActivity() {
     private val ticker = object : Runnable {
         override fun run() {
             val now = Date()
-            b.tvTime.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+            val pattern = when {
+                WidgetPrefs.use24Hour && WidgetPrefs.showSeconds -> "HH:mm:ss"
+                WidgetPrefs.use24Hour -> "HH:mm"
+                WidgetPrefs.showSeconds -> "h:mm:ss a"
+                else -> "h:mm a"
+            }
+            b.tvTime.text = SimpleDateFormat(pattern, Locale.getDefault()).format(now)
+            b.tvTime.textSize = WidgetPrefs.clockSize
+            b.tvTime.setTextColor(WidgetPrefs.clockColor)
             b.tvDate.text = SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(now)
+            b.tvDate.visibility = if (WidgetPrefs.showDate) View.VISIBLE else View.GONE
             b.tvWeather.text = "🔋 $batteryPct% • ColorOS Smooth"
+            b.tvWeather.visibility = if (WidgetPrefs.showBattery) View.VISIBLE else View.GONE
+            if (::searchBar.isInitialized)
+                searchBar.visibility = if (WidgetPrefs.showSearch) View.VISIBLE else View.GONE
             handler.postDelayed(this, 1000)
         }
     }
-
+    
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
+        WidgetPrefs.load(this)
         b.rvApps.clipChildren = true; b.rvApps.clipToPadding = true
         b.rvApps.overScrollMode = View.OVER_SCROLL_NEVER
-        setupHomeCanvas(); setupDrawer(); setupHomeDragReceiver()
+        setupWidgets(); setupHomeCanvas(); setupDrawer(); setupHomeDragReceiver()
         setupDock(); loadApps(); animateEntrance()
         handler.post(ticker)
+        b.clockCard.setOnLongClickListener {
+            haptic(18L)
+            WidgetEditor.show(this) { updatePageDots() }
+            true
+        }
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    }
+
+    private fun setupWidgets() {
+        searchBar = TextView(this).apply {
+            id = View.generateViewId()
+            text = "  🔍  Apps search karo"
+            textSize = 16f
+            setTextColor(Color.DKGRAY)
+            setPadding(dp(18), dp(13), dp(18), dp(13))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(30).toFloat()
+                setColor(0xE6FFFFFF.toInt())
+            }
+            setOnClickListener { haptic(10L); openDrawer() }
+            setOnLongClickListener {
+                haptic(18L); WidgetEditor.show(this@MainActivity) { updatePageDots() }; true
+            }
+        }
+        val slp = ConstraintLayout.LayoutParams(0, ConstraintLayout.LayoutParams.WRAP_CONTENT).apply {
+            topToBottom = R.id.clockCard
+            startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            topMargin = dp(10); marginStart = dp(20); marginEnd = dp(20)
+        }
+        b.homeContainer.addView(searchBar, slp)
+
+        pageDots = TextView(this).apply {
+            id = View.generateViewId()
+            gravity = Gravity.CENTER
+            textSize = 14f
+            setTextColor(Color.WHITE)
+        }
+        val dlp = ConstraintLayout.LayoutParams(0, ConstraintLayout.LayoutParams.WRAP_CONTENT).apply {
+            bottomToTop = R.id.tvHomeHint
+            startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            bottomMargin = dp(2)
+        }
+        b.homeContainer.addView(pageDots, dlp)
+        updatePageDots()
+    }
+
+    private fun updatePageDots() {
+        if (!::pageDots.isInitialized) return
+        if (currentPage >= WidgetPrefs.pageCount) currentPage = WidgetPrefs.pageCount - 1
+        pageDots.text = (0 until WidgetPrefs.pageCount)
+            .joinToString("  ") { if (it == currentPage) "●" else "○" }
+        pageDots.visibility = if (WidgetPrefs.pageCount > 1) View.VISIBLE else View.GONE
+    }
+
+    private fun changePage(dir: Int) {
+        val next = (currentPage + dir).coerceIn(0, WidgetPrefs.pageCount - 1)
+        if (next == currentPage) return
+        currentPage = next
+        haptic(10L)
+        homeCanvas.animate().cancel()
+        homeCanvas.translationX = dp(40 * dir).toFloat()
+        homeCanvas.alpha = 0.4f
+        homeCanvas.animate().translationX(0f).alpha(1f)
+            .setDuration(260L).setInterpolator(iosEase).start()
+        updatePageDots()
+        Toast.makeText(this, "Page ${currentPage + 1} / ${WidgetPrefs.pageCount}", Toast.LENGTH_SHORT).show()
     }
 
     private fun setHomeBlur(blur: Boolean) {
@@ -108,11 +191,12 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (_: Exception) {}
     }
-        private fun setupHomeCanvas() {
+
+    private fun setupHomeCanvas() {
         b.rvHomeApps.visibility = View.GONE
         homeCanvas = HomeCanvasView(this)
         val lp = ConstraintLayout.LayoutParams(0, 0).apply {
-            topToBottom = R.id.clockCard; bottomToTop = R.id.tvHomeHint
+            topToBottom = searchBar.id; bottomToTop = pageDots.id
             startToStart = ConstraintLayout.LayoutParams.PARENT_ID
             endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
             topMargin = dp(6); bottomMargin = dp(4)
@@ -123,7 +207,7 @@ class MainActivity : AppCompatActivity() {
         homeCanvas.onRequestContextMenu = { app -> showAppContextMenu(app) }
         homeCanvas.onDismissContextMenu = { dismissAppContextMenu() }
     }
-
+    
     private fun setupHomeDragReceiver() {
         b.homeContainer.setOnDragListener { _, event ->
             when (event.action) {
@@ -242,6 +326,11 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (ev.action == MotionEvent.ACTION_UP && !isDrawerOpen && contextMenuView == null) {
                     val mdx = ev.x - startX; val mdy = ev.y - startY
+                    if (abs(mdx) > dp(70) && abs(mdx) > abs(mdy) * 1.5f &&
+                        !(::homeCanvas.isInitialized && homeCanvas.isPressing())) {
+                        changePage(if (mdx < 0) 1 else -1)
+                        return true
+                    }
                     val tapDt = SystemClock.uptimeMillis() - downTime
                     if (abs(mdx) < dp(24) && abs(mdy) < dp(24) && tapDt < 250L &&
                         !(::homeCanvas.isInitialized && homeCanvas.isPressing())) {
@@ -267,7 +356,8 @@ class MainActivity : AppCompatActivity() {
         }
         return super.dispatchTouchEvent(ev)
     }
-        private fun beginDrawerSwipeOpen() {
+    
+    private fun beginDrawerSwipeOpen() {
         dismissAppContextMenu()
         if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
         hideKeyboard(); b.etSearch.clearFocus(); b.rvApps.scrollToPosition(0)
@@ -386,7 +476,8 @@ class MainActivity : AppCompatActivity() {
         val q = b.etSearch.text?.toString()?.trim()?.lowercase().orEmpty()
         return if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(q) }
     }
-        private fun setDockIcon(iv: ImageView, drawable: Drawable) {
+    
+    private fun setDockIcon(iv: ImageView, drawable: Drawable) {
         iv.setImageDrawable(drawable)
         val adaptive = drawable is AdaptiveIconDrawable
         iv.scaleX = if (adaptive) 1.15f else 1f
@@ -508,7 +599,8 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Lock nahi ho paya", Toast.LENGTH_SHORT).show()
         }
     }
-        private fun showAppContextMenu(app: AppInfo) {
+
+    private fun showAppContextMenu(app: AppInfo) {
         dismissAppContextMenu()
         haptic(18L)
         val dim = FrameLayout(this).apply {
@@ -541,70 +633,4 @@ class MainActivity : AppCompatActivity() {
             val tvLabel = TextView(this).apply {
                 text = label; textSize = 16f; setTextColor(Color.WHITE)
             }
-            row.addView(tvIcon); row.addView(tvLabel)
-            row.setOnClickListener { haptic(12L); dismissAppContextMenu(); action() }
-            menu.addView(row, LinearLayout.LayoutParams(dp(240), LinearLayout.LayoutParams.WRAP_CONTENT))
-        }
-        menuRow("ℹ️", "App Info") {
-            openIntent(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")), "Unable to open")
-        }
-        menuRow("🗑️", "Remove from Home") {
-            homeCanvas.removeApp(app.packageName)
-            Toast.makeText(this, "${app.label} removed from Home", Toast.LENGTH_SHORT).show()
-        }
-        menuRow("❌", "Uninstall") {
-            openIntent(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}")), "Unable to uninstall")
-        }
-        dim.addView(menu, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.CENTER
-        ))
-        b.root.addView(dim, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
-        ))
-        contextMenuView = dim
-        dim.animate().alpha(1f).setDuration(160L).setInterpolator(iosEase).start()
-        menu.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220L).setInterpolator(softSpring).start()
-    }
-
-    private fun dismissAppContextMenu() {
-        val menu = contextMenuView ?: return
-        contextMenuView = null
-        if (::homeCanvas.isInitialized) homeCanvas.clearPress()
-        menu.animate().cancel()
-        menu.animate().alpha(0f).setDuration(140L).setInterpolator(iosEase)
-            .withEndAction { try { b.root.removeView(menu) } catch (_: Exception) {} }.start()
-    }
-
-    private fun hideKeyboard() {
-        try {
-            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.hideSoftInputFromWindow(b.root.windowToken, 0)
-        } catch (_: Exception) {}
-    }
-
-    private fun haptic(ms: Long) {
-        try {
-            val v = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
-            else { @Suppress("DEPRECATION") v.vibrate(ms) }
-        } catch (_: Exception) {}
-    }
-
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        if (contextMenuView != null) dismissAppContextMenu()
-        else if (isDrawerOpen) closeDrawer()
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        handler.removeCallbacks(ticker)
-        try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
-    }
-}
+           
