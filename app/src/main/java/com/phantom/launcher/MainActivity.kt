@@ -633,4 +633,70 @@ class MainActivity : AppCompatActivity() {
             val tvLabel = TextView(this).apply {
                 text = label; textSize = 16f; setTextColor(Color.WHITE)
             }
-           
+                       row.addView(tvIcon); row.addView(tvLabel)
+            row.setOnClickListener { haptic(12L); dismissAppContextMenu(); action() }
+            menu.addView(row, LinearLayout.LayoutParams(dp(240), LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        menuRow("ℹ️", "App Info") {
+            openIntent(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}")), "Unable to open")
+        }
+        menuRow("🗑️", "Remove from Home") {
+            homeCanvas.removeApp(app.packageName)
+            Toast.makeText(this, "${app.label} removed from Home", Toast.LENGTH_SHORT).show()
+        }
+        menuRow("❌", "Uninstall") {
+            openIntent(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}")), "Unable to uninstall")
+        }
+        dim.addView(menu, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER
+        ))
+        b.root.addView(dim, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        contextMenuView = dim
+        dim.animate().alpha(1f).setDuration(160L).setInterpolator(iosEase).start()
+        menu.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220L).setInterpolator(softSpring).start()
+    }
+
+    private fun dismissAppContextMenu() {
+        val menu = contextMenuView ?: return
+        contextMenuView = null
+        if (::homeCanvas.isInitialized) homeCanvas.clearPress()
+        menu.animate().cancel()
+        menu.animate().alpha(0f).setDuration(140L).setInterpolator(iosEase)
+            .withEndAction { try { b.root.removeView(menu) } catch (_: Exception) {} }.start()
+    }
+
+    private fun hideKeyboard() {
+        try {
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.hideSoftInputFromWindow(b.root.windowToken, 0)
+        } catch (_: Exception) {}
+    }
+
+    private fun haptic(ms: Long) {
+        try {
+            val v = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+            else { @Suppress("DEPRECATION") v.vibrate(ms) }
+        } catch (_: Exception) {}
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (contextMenuView != null) dismissAppContextMenu()
+        else if (isDrawerOpen) closeDrawer()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        handler.removeCallbacks(ticker)
+        try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
+    }
+}
