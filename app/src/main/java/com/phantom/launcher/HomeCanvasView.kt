@@ -32,7 +32,7 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
     private val bouncy = OvershootInterpolator(1.3f)
     private val handler = Handler(Looper.getMainLooper())
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
-    private val HOLD_MS = 1500L
+    private val HOLD_MS = 800L
 
     var onOpenApp: ((AppInfo) -> Unit)? = null
     var onHaptic: ((Long) -> Unit)? = null
