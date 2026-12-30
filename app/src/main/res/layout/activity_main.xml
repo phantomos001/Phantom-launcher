@@ -29,8 +29,8 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
-            <TextView android:id="@+id/tvTime" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-light" android:includeFontPadding="false" android:letterSpacing="0.02" android:text="12:00" android:textColor="#FFFFFF" android:textSize="54sp" />
-            <TextView android:id="@+id/tvDate" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:text="Mon, 28 Dec" android:textColor="#CCFFFFFF" android:textSize="13sp" />
+            <TextView android:id="@+id/tvTime" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-light" android:includeFontPadding="false" android:letterSpacing="-0.02" android:text="12:00" android:textColor="#FFFFFF" android:textSize="56sp" />
+            <TextView android:id="@+id/tvDate" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:letterSpacing="0.03" android:text="Mon, 28 Dec" android:textColor="#CCFFFFFF" android:textSize="12sp" />
             <TextView android:id="@+id/tvWeather" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="🔋 85% • ColorOS Smooth" android:textColor="#99FFFFFF" android:textSize="12sp" />
         </LinearLayout>
 
@@ -177,5 +177,26 @@
         </LinearLayout>
 
         <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvApps" android:layout_width="0dp" android:layout_height="0dp" android:layout_marginTop="4dp" android:clipChildren="true" android:clipToPadding="true" android:overScrollMode="never" android:paddingHorizontal="8dp" android:paddingTop="4dp" android:paddingBottom="24dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/tvAppCount" />
+
+        <!-- ColorOS Scroll Edge Fades -->
+        <View
+            android:id="@+id/fadeTop"
+            android:layout_width="0dp"
+            android:layout_height="28dp"
+            android:background="@drawable/bg_fade_top"
+            android:elevation="7dp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="@id/rvApps" />
+
+        <View
+            android:id="@+id/fadeBottom"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:background="@drawable/bg_fade_bottom"
+            android:elevation="7dp"
+            app:layout_constraintBottom_toBottomOf="@id/rvApps"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 </FrameLayout>
