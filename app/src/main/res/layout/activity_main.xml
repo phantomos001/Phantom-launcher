@@ -50,7 +50,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="9dp"
             android:alpha="0.8"
-            android:text="Swipe up for apps • Swipe down for controls"
+            android:text="Swipe up to open apps"
             android:textColor="#CCFFFFFF"
             android:textSize="10.5sp"
             app:layout_constraintBottom_toTopOf="@id/llDock"
@@ -81,78 +81,6 @@
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <LinearLayout
-        android:id="@+id/qsContainer"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/bg_qs_full"
-        android:elevation="30dp"
-        android:orientation="vertical"
-        android:paddingHorizontal="18dp"
-        android:paddingTop="26dp"
-        android:paddingBottom="14dp"
-        android:visibility="gone">
-
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                <TextView android:id="@+id/tvQsDate" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Mon, 28 Dec" android:textColor="#CCFFFFFF" android:textSize="13sp" />
-                <TextView android:id="@+id/tvQsTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Control Center" android:textColor="#FFFFFF" android:textSize="22sp" android:textStyle="bold" />
-            </LinearLayout>
-            <TextView android:id="@+id/btnQsSettings" android:layout_width="44dp" android:layout_height="44dp" android:layout_marginEnd="8dp" android:background="@drawable/bg_bento_tile" android:clickable="true" android:gravity="center" android:text="⚙️" android:textSize="20sp" />
-            <TextView android:id="@+id/btnCloseQs" android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/bg_bento_tile" android:clickable="true" android:gravity="center" android:text="✕" android:textColor="#FFFFFF" android:textSize="18sp" />
-        </LinearLayout>
-
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="horizontal">
-            <LinearLayout android:id="@+id/tileWifiBig" android:layout_width="0dp" android:layout_height="150dp" android:layout_marginEnd="8dp" android:layout_weight="2.05" android:background="@drawable/bg_bento_tile_active" android:clickable="true" android:gravity="center_vertical" android:orientation="vertical" android:padding="16dp">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="📶" android:textSize="30sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Wi-Fi" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" />
-                <TextView android:id="@+id/tvWifiSub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Connected" android:textColor="#CCFFFFFF" android:textSize="12sp" />
-            </LinearLayout>
-            <LinearLayout android:layout_width="0dp" android:layout_height="150dp" android:layout_weight="1.45" android:orientation="vertical">
-                <LinearLayout android:id="@+id/tileBluetooth" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginBottom="6dp" android:layout_weight="1" android:background="@drawable/bg_bento_tile" android:clickable="true" android:gravity="center" android:orientation="horizontal">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🔵" android:textSize="19sp" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="Bluetooth" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
-                </LinearLayout>
-                <LinearLayout android:id="@+id/tileFlashlight" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@drawable/bg_bento_tile" android:clickable="true" android:gravity="center" android:orientation="horizontal">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🔦" android:textSize="19sp" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="Torch" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
-                </LinearLayout>
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
-            <LinearLayout android:id="@+id/tileAirplane" android:layout_width="0dp" android:layout_height="76dp" android:layout_marginEnd="6dp" android:layout_weight="1" android:background="@drawable/bg_bento_tile" android:clickable="true" android:gravity="center" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="✈️" android:textSize="20sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Airplane" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
-            </LinearLayout>
-            <LinearLayout android:id="@+id/tileRotate" android:layout_width="0dp" android:layout_height="76dp" android:layout_marginHorizontal="3dp" android:layout_weight="1" android:background="@drawable/bg_bento_tile" android:clickable="true" android:gravity="center" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🔄" android:textSize="20sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Auto Rotate" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
-            </LinearLayout>
-            <LinearLayout android:id="@+id/tileSound" android:layout_width="0dp" android:layout_height="76dp" android:layout_marginStart="6dp" android:layout_weight="1" android:background="@drawable/bg_bento_tile" android:clickable="true" android:gravity="center" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🔊" android:textSize="20sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sound" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="10dp" android:background="@drawable/bg_bento_tile" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="14dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☀️" android:textSize="18sp" />
-            <SeekBar android:id="@+id/seekBrightness" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginHorizontal="10dp" android:layout_weight="1" android:max="100" android:progress="75" android:progressBackgroundTint="#33FFFFFF" android:progressTint="#FF32ADE6" android:thumbTint="#FFFFFFFF" android:splitTrack="false" />
-        </LinearLayout>
-
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center_vertical" android:orientation="horizontal">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Notifications" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
-            <TextView android:id="@+id/btnNotifAccess" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_bento_tile" android:clickable="true" android:paddingHorizontal="12dp" android:paddingVertical="6dp" android:text="Enable Real Notifs" android:textColor="#FF32ADE6" android:textSize="11sp" android:textStyle="bold" />
-            <TextView android:id="@+id/btnSystemShade" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:background="@drawable/bg_bento_tile" android:clickable="true" android:paddingHorizontal="12dp" android:paddingVertical="6dp" android:text="System Shade" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
-        </LinearLayout>
-
-        <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="8dp" android:layout_weight="1" android:overScrollMode="never">
-            <LinearLayout android:id="@+id/llNotifications" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
-        </ScrollView>
-
-        <TextView android:id="@+id/btnCloseQsBottom" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="4dp" android:background="@drawable/bg_bento_tile" android:clickable="true" android:gravity="center" android:text="⌃ Swipe Up or Tap to Close ⌃" android:textColor="#CCFFFFFF" android:textSize="12sp" android:textStyle="bold" />
-    </LinearLayout>
-
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/drawerContainer"
         android:layout_width="match_parent"
@@ -178,7 +106,6 @@
 
         <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvApps" android:layout_width="0dp" android:layout_height="0dp" android:layout_marginTop="4dp" android:clipChildren="true" android:clipToPadding="true" android:overScrollMode="never" android:paddingHorizontal="8dp" android:paddingTop="4dp" android:paddingBottom="24dp" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toBottomOf="@id/tvAppCount" />
 
-        <!-- ColorOS Scroll Edge Fades -->
         <View
             android:id="@+id/fadeTop"
             android:layout_width="0dp"
