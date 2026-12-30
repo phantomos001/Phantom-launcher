@@ -2,6 +2,8 @@ package com.phantom.launcher
 
 import android.content.*
 import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -56,6 +58,7 @@ class MainActivity : AppCompatActivity() {
     private var batteryPct = 85
     private var browserPkg: String? = null
     private var contextMenuView: FrameLayout? = null
+    private var homeBlurred = false
 
     private val iosEase = PathInterpolator(0.22f, 1f, 0.36f, 1f)
     private val softSpring = PathInterpolator(0.34f, 1.56f, 0.64f, 1f)
@@ -91,6 +94,22 @@ class MainActivity : AppCompatActivity() {
         setupDock(); setupQs(); loadApps(); animateEntrance()
         handler.post(ticker)
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    }
+
+    // 🌫️ ColorOS-style Wallpaper Blur behind Drawer/QS (Android 12+)
+    private fun setHomeBlur(blur: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (blur == homeBlurred) return
+        homeBlurred = blur
+        try {
+            if (blur) {
+                b.homeContainer.setRenderEffect(
+                    RenderEffect.createBlurEffect(24f, 24f, Shader.TileMode.CLAMP)
+                )
+            } else {
+                b.homeContainer.setRenderEffect(null)
+            }
+        } catch (_: Exception) {}
     }
 
     private fun setupHomeCanvas() {
@@ -286,15 +305,16 @@ private fun snapDrawerOpen() {
     b.drawerContainer.animate().cancel(); b.homeContainer.animate().cancel()
     b.drawerContainer.visibility = View.VISIBLE; b.drawerContainer.alpha = 1f
     b.drawerContainer.animate().translationY(0f).setDuration(260L).setInterpolator(iosEase).start()
-    b.homeContainer.animate().scaleX(0.92f).scaleY(0.92f).alpha(0.48f).translationY(-dp(12).toFloat()).setDuration(260L).setInterpolator(iosEase).start()
+    b.homeContainer.animate().scaleX(0.92f).scaleY(0.92f).alpha(0.55f).translationY(-dp(12).toFloat()).setDuration(260L).setInterpolator(iosEase).start()
     b.rvApps.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(240L).setInterpolator(iosEase).start()
+    setHomeBlur(true)
     if (wasClosed) haptic(12L)
 }
 
 private fun snapDrawerBackToHome() {
     b.drawerContainer.animate().cancel(); b.homeContainer.animate().cancel()
     b.drawerContainer.animate().translationY(drawerHeight()).setDuration(220L).setInterpolator(iosEase)
-        .withEndAction { if (!isDrawerOpen) b.drawerContainer.visibility = View.GONE }.start()
+        .withEndAction { if (!isDrawerOpen) { b.drawerContainer.visibility = View.GONE; setHomeBlur(false) } }.start()
     b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).translationY(0f).setDuration(220L).setInterpolator(iosEase).start()
     haptic(6L)
 }
@@ -307,6 +327,7 @@ private fun snapDrawerClosed() {
             b.drawerContainer.visibility = View.GONE
             b.drawerContainer.translationY = 0f
             b.etSearch.setText("")
+            setHomeBlur(false)
         }.start()
     b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).translationY(0f).setDuration(240L).setInterpolator(iosEase).start()
     haptic(8L)
@@ -390,11 +411,12 @@ private fun openQs() {
     dismissAppContextMenu()
     if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
     isQsOpen = true; fillNotifications()
+    setHomeBlur(true)
     val h = resources.displayMetrics.heightPixels.toFloat()
     b.qsContainer.animate().cancel(); b.qsContainer.visibility = View.VISIBLE
     b.qsContainer.alpha = 1f; b.qsContainer.translationY = -h
     b.qsContainer.animate().translationY(0f).setDuration(340L).setInterpolator(iosEase).start()
-    b.homeContainer.animate().scaleX(0.92f).scaleY(0.92f).alpha(0.5f).setDuration(300L).setInterpolator(iosEase).start()
+    b.homeContainer.animate().scaleX(0.94f).scaleY(0.94f).alpha(0.55f).setDuration(300L).setInterpolator(iosEase).start()
     val tiles = listOf<View>(b.tileWifiBig, b.tileBluetooth, b.tileFlashlight, b.tileAirplane, b.tileRotate, b.tileSound)
     tiles.forEachIndexed { i, v ->
         v.animate().cancel()
@@ -413,7 +435,10 @@ private fun closeQs() {
     }
     b.qsContainer.animate().cancel()
     b.qsContainer.animate().translationY(-h).setDuration(250L).setInterpolator(iosEase)
-        .withEndAction { b.qsContainer.visibility = View.GONE }.start()
+        .withEndAction {
+            b.qsContainer.visibility = View.GONE
+            if (!isDrawerOpen) setHomeBlur(false)
+        }.start()
     b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(260L).setInterpolator(iosEase).start()
     haptic(8L)
 }
@@ -433,7 +458,7 @@ private fun fillNotifications() {
     if (count == 0) {
         addNotifCard("Phantom Control Center", "Pull down anytime for Realme-style quick toggles & brightness.")
         addNotifCard("Battery & System", "ColorOS smooth mode active • $batteryPct% remaining")
-        addNotifCard("Tip: Hold 1.5s on Home icon", "Menu ya drag & drop ke liye 1.5 second hold karo.")
+        addNotifCard("Tip: Hold 0.8s on Home icon", "Menu ya drag & drop ke liye 0.8 second hold karo.")
     }
 }
 
@@ -558,6 +583,7 @@ private fun addNotifCard(title: String, body: String) {
             b.homeContainer.scaleX = 1f; b.homeContainer.scaleY = 1f
             b.homeContainer.alpha = 1f; b.homeContainer.translationY = 0f
             b.etSearch.setText("")
+            setHomeBlur(false)
         }
         val i = packageManager.getLaunchIntentForPackage(pkg)
         if (i != null) try { startActivity(i) } catch (_: Exception) { Toast.makeText(this, "Unable to open", Toast.LENGTH_SHORT).show() }
@@ -727,6 +753,7 @@ private fun addNotifCard(title: String, body: String) {
         super.onDestroy()
         handler.removeCallbacks(ticker)
         dismissAppContextMenu()
+        setHomeBlur(false)
         try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
         if (isTorchOn) try {
             val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
