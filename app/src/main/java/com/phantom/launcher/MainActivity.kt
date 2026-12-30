@@ -7,8 +7,6 @@ import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.*
 import android.provider.MediaStore
@@ -26,7 +24,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -46,9 +43,6 @@ class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private var allApps: List<AppInfo> = emptyList()
     private var isDrawerOpen = false
-    private var isQsOpen = false
-    private var isTorchOn = false
-    private var autoRotateOn = true
     private var startX = 0f
     private var startY = 0f
     private var downTime = 0L
@@ -77,8 +71,7 @@ class MainActivity : AppCompatActivity() {
         override fun run() {
             val now = Date()
             b.tvTime.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-            val d = SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(now)
-            b.tvDate.text = d; b.tvQsDate.text = d
+            b.tvDate.text = SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(now)
             b.tvWeather.text = "🔋 $batteryPct% • ColorOS Smooth"
             handler.postDelayed(this, 1000)
         }
@@ -91,23 +84,27 @@ class MainActivity : AppCompatActivity() {
         b.rvApps.clipChildren = true; b.rvApps.clipToPadding = true
         b.rvApps.overScrollMode = View.OVER_SCROLL_NEVER
         setupHomeCanvas(); setupDrawer(); setupHomeDragReceiver()
-        setupDock(); setupQs(); loadApps(); animateEntrance()
+        setupDock(); loadApps(); animateEntrance()
         handler.post(ticker)
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     }
 
-    // 🌫️ ColorOS-style Wallpaper Blur behind Drawer/QS (Android 12+)
+    // 🌫️ ColorOS-style depth blur: our home content + wallpaper behind window
     private fun setHomeBlur(blur: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         if (blur == homeBlurred) return
         homeBlurred = blur
         try {
             if (blur) {
+                // Blur our own home content (clock, apps, dock)
                 b.homeContainer.setRenderEffect(
-                    RenderEffect.createBlurEffect(24f, 24f, Shader.TileMode.CLAMP)
+                    RenderEffect.createBlurEffect(22f, 22f, Shader.TileMode.CLAMP)
                 )
+                // Blur wallpaper behind the transparent launcher window
+                window.setBackgroundBlurRadius(100)
             } else {
                 b.homeContainer.setRenderEffect(null)
+                window.setBackgroundBlurRadius(0)
             }
         } catch (_: Exception) {}
     }
@@ -147,7 +144,7 @@ class MainActivity : AppCompatActivity() {
                 DragEvent.ACTION_DRAG_ENDED -> {
                     if (drawerDragActive) {
                         drawerDragActive = false
-                        b.tvHomeHint.text = "Swipe up for apps • Swipe down for controls"
+                        b.tvHomeHint.text = "Swipe up to open apps"
                         b.drawerContainer.animate().cancel()
                         b.drawerContainer.animate().translationY(0f).setDuration(240L).setInterpolator(iosEase).start()
                         if (dropHandled) { dropHandled = false; closeDrawer() }
@@ -181,7 +178,6 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         dismissAppContextMenu()
-        if (isQsOpen) closeQs()
         if (isDrawerOpen) snapDrawerClosed()
     }
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -216,7 +212,7 @@ class MainActivity : AppCompatActivity() {
             }
             val dx = ev.x - startX; val dy = ev.y - startY
             if (swipeMode == 0) {
-                if (!isDrawerOpen && !isQsOpen && dy < -20f && abs(dy) > abs(dx) * 1.1f) {
+                if (!isDrawerOpen && dy < -20f && abs(dy) > abs(dx) * 1.1f) {
                     dismissAppContextMenu()
                     swipeMode = 1; beginDrawerSwipeOpen()
                 } else if (isDrawerOpen && dy > 20f && abs(dy) > abs(dx) * 1.1f && !b.rvApps.canScrollVertically(-1)) {
@@ -250,9 +246,7 @@ class MainActivity : AppCompatActivity() {
             val vY = dy / (dt / 1000f)
             if (abs(dy) > abs(dx) && (abs(dy) > 70f || abs(vY) > 800f)) {
                 if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
-                if (!isQsOpen && !isDrawerOpen && dy > 0f) { openQs(); return true }
-                if (isQsOpen && dy < 0f) { closeQs(); return true }
-                if (!isDrawerOpen && !isQsOpen && dy < 0f) { openDrawer(); return true }
+                if (!isDrawerOpen && dy < 0f) { openDrawer(); return true }
                 if (isDrawerOpen && dy > 0f && !b.rvApps.canScrollVertically(-1)) { closeDrawer(); return true }
             }
         }
@@ -379,182 +373,63 @@ private fun currentDrawerList(): List<AppInfo> {
     return if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase().contains(q) }
 }
 
-private fun setupQs() {
-    b.btnCloseQs.setOnClickListener { closeQs() }
-    b.btnCloseQsBottom.setOnClickListener { closeQs() }
-    b.btnQsSettings.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_SETTINGS), "Settings unavailable") }
-    b.tileWifiBig.setOnClickListener {
-        bounce(it)
-        openIntent(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Intent(Settings.Panel.ACTION_WIFI) else Intent(Settings.ACTION_WIFI_SETTINGS), "Wi-Fi unavailable")
-    }
-    b.tileBluetooth.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "Bluetooth unavailable") }
-    b.tileFlashlight.setOnClickListener { bounce(it); toggleTorch() }
-    b.tileAirplane.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS), "Airplane unavailable") }
-    b.tileRotate.setOnClickListener {
-        bounce(it); autoRotateOn = !autoRotateOn
-        b.tileRotate.setBackgroundResource(if (autoRotateOn) R.drawable.bg_bento_tile_active else R.drawable.bg_bento_tile)
-    }
-    b.tileSound.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_SOUND_SETTINGS), "Sound unavailable") }
-    b.seekBrightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-        override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-            if (fromUser) { window.attributes = window.attributes.apply { screenBrightness = (p / 100f).coerceIn(0.02f, 1f) } }
-        }
-        override fun onStartTrackingTouch(sb: SeekBar?) {}
-        override fun onStopTrackingTouch(sb: SeekBar?) { haptic(8L) }
-    })
-    b.btnNotifAccess.setOnClickListener { bounce(it); openIntent(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), "Notification access unavailable") }
-    b.btnSystemShade.setOnClickListener { bounce(it); expandShade() }
+private fun setDockIcon(iv: ImageView, drawable: Drawable) {
+    iv.setImageDrawable(drawable)
+    val adaptive = drawable is AdaptiveIconDrawable
+    iv.scaleX = if (adaptive) 1.15f else 1f
+    iv.scaleY = if (adaptive) 1.15f else 1f
 }
 
-private fun openQs() {
-    if (isQsOpen) return
-    dismissAppContextMenu()
-    if (::homeCanvas.isInitialized) homeCanvas.cancelTouch()
-    isQsOpen = true; fillNotifications()
-    setHomeBlur(true)
-    val h = resources.displayMetrics.heightPixels.toFloat()
-    b.qsContainer.animate().cancel(); b.qsContainer.visibility = View.VISIBLE
-    b.qsContainer.alpha = 1f; b.qsContainer.translationY = -h
-    b.qsContainer.animate().translationY(0f).setDuration(340L).setInterpolator(iosEase).start()
-    b.homeContainer.animate().scaleX(0.94f).scaleY(0.94f).alpha(0.55f).setDuration(300L).setInterpolator(iosEase).start()
-    val tiles = listOf<View>(b.tileWifiBig, b.tileBluetooth, b.tileFlashlight, b.tileAirplane, b.tileRotate, b.tileSound)
-    tiles.forEachIndexed { i, v ->
-        v.animate().cancel()
-        v.alpha = 0f; v.translationY = 14f; v.scaleX = 0.97f; v.scaleY = 0.97f
-        v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
-            .setStartDelay(80L + i * 22L).setDuration(260L).setInterpolator(iosEase).start()
+private fun resolveBrowser(): Drawable {
+    val known = listOf("com.heytap.browser", "com.android.chrome", "com.microsoft.emmx", "org.mozilla.firefox", "com.brave.browser", "com.opera.browser", "com.kiwibrowser.browser", "com.sec.android.app.sbrowser")
+    for (pkg in known) {
+        try {
+            val li = packageManager.getLaunchIntentForPackage(pkg)
+            if (li != null) { browserPkg = pkg; return packageManager.getActivityIcon(li) }
+            val d = packageManager.getApplicationIcon(pkg)
+            browserPkg = pkg; return d
+        } catch (_: Exception) {}
     }
-    haptic(14L)
-}
-
-private fun closeQs() {
-    if (!isQsOpen) return
-    isQsOpen = false; val h = resources.displayMetrics.heightPixels.toFloat()
-    listOf<View>(b.tileWifiBig, b.tileBluetooth, b.tileFlashlight, b.tileAirplane, b.tileRotate, b.tileSound).forEach {
-        it.animate().cancel(); it.alpha = 1f; it.translationY = 0f; it.scaleX = 1f; it.scaleY = 1f
-    }
-    b.qsContainer.animate().cancel()
-    b.qsContainer.animate().translationY(-h).setDuration(250L).setInterpolator(iosEase)
-        .withEndAction {
-            b.qsContainer.visibility = View.GONE
-            if (!isDrawerOpen) setHomeBlur(false)
-        }.start()
-    b.homeContainer.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(260L).setInterpolator(iosEase).start()
-    haptic(8L)
-}
-
-private fun fillNotifications() {
-    b.llNotifications.removeAllViews()
-    val listener = PhantomNotificationListener.instance
-    var count = 0
-    if (listener != null) try {
-        listener.activeNotifications?.take(6)?.forEach { sbn ->
-            val ex = sbn.notification.extras
-            addNotifCard(ex.getCharSequence("android.title")?.toString() ?: "Notification",
-                ex.getCharSequence("android.text")?.toString() ?: sbn.packageName)
-            count++
+    try {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
+        val ri = packageManager.resolveActivity(i, 0)
+        if (ri != null && ri.activityInfo.packageName != "android") {
+            browserPkg = ri.activityInfo.packageName
+            return ri.loadIcon(packageManager)
         }
     } catch (_: Exception) {}
-    if (count == 0) {
-        addNotifCard("Phantom Control Center", "Pull down anytime for Realme-style quick toggles & brightness.")
-        addNotifCard("Battery & System", "ColorOS smooth mode active • $batteryPct% remaining")
-        addNotifCard("Tip: Hold 0.8s on Home icon", "Menu ya drag & drop ke liye 0.8 second hold karo.")
-    }
+    return packageManager.defaultActivityIcon
 }
 
-private fun addNotifCard(title: String, body: String) {
-    val card = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
-        setPadding(32, 24, 32, 24); background = getDrawable(R.drawable.bg_notif_card)
-    }
-    card.addView(TextView(this).apply { text = title; setTextColor(Color.WHITE); textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD) })
-    card.addView(TextView(this).apply { text = body; setTextColor(0xCCFFFFFF.toInt()); textSize = 12f; setPadding(0, 6, 0, 0) })
-    card.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 18 }
-    b.llNotifications.addView(card)
+private fun resolveIntentIcon(intent: Intent): Drawable {
+    return try {
+        val ri = packageManager.resolveActivity(intent, 0)
+        if (ri != null) ri.loadIcon(packageManager) else packageManager.defaultActivityIcon
+    } catch (_: Exception) { packageManager.defaultActivityIcon }
 }
-    private fun setDockIcon(iv: ImageView, drawable: Drawable) {
-        iv.setImageDrawable(drawable)
-        val adaptive = drawable is AdaptiveIconDrawable
-        iv.scaleX = if (adaptive) 1.15f else 1f
-        iv.scaleY = if (adaptive) 1.15f else 1f
+
+private fun setupDock() {
+    setDockIcon(b.dockPhone, resolveIntentIcon(Intent(Intent.ACTION_DIAL)))
+    setDockIcon(b.dockMessages, resolveIntentIcon(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING)))
+    setDockIcon(b.dockBrowser, resolveBrowser())
+    setDockIcon(b.dockCamera, resolveIntentIcon(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)))
+    b.dockDrawer.setImageResource(R.drawable.ic_drawer_grid)
+
+    b.dockPhone.setOnClickListener { dockTap(it); openIntent(Intent(Intent.ACTION_DIAL), "Dialer not found") }
+    b.dockMessages.setOnClickListener { dockTap(it); openIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING), "Messages not found") }
+    b.dockBrowser.setOnClickListener { dockTap(it); openBrowser() }
+    b.dockCamera.setOnClickListener { dockTap(it); openIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Camera not found") }
+    b.dockDrawer.setOnClickListener { dockTap(it); openDrawer() }
+}
+
+private fun openBrowser() {
+    val p = browserPkg
+    if (p != null) {
+        val li = packageManager.getLaunchIntentForPackage(p)
+        if (li != null) try { startActivity(li); return } catch (_: Exception) {}
     }
-
-    private fun resolveBrowser(): Drawable {
-        val known = listOf("com.heytap.browser", "com.android.chrome", "com.microsoft.emmx", "org.mozilla.firefox", "com.brave.browser", "com.opera.browser", "com.kiwibrowser.browser", "com.sec.android.app.sbrowser")
-        for (pkg in known) {
-            try {
-                val li = packageManager.getLaunchIntentForPackage(pkg)
-                if (li != null) { browserPkg = pkg; return packageManager.getActivityIcon(li) }
-                val d = packageManager.getApplicationIcon(pkg)
-                browserPkg = pkg; return d
-            } catch (_: Exception) {}
-        }
-        try {
-            val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
-            val ri = packageManager.resolveActivity(i, 0)
-            if (ri != null && ri.activityInfo.packageName != "android") {
-                browserPkg = ri.activityInfo.packageName
-                return ri.loadIcon(packageManager)
-            }
-        } catch (_: Exception) {}
-        return packageManager.defaultActivityIcon
-    }
-
-    private fun resolveIntentIcon(intent: Intent): Drawable {
-        return try {
-            val ri = packageManager.resolveActivity(intent, 0)
-            if (ri != null) ri.loadIcon(packageManager) else packageManager.defaultActivityIcon
-        } catch (_: Exception) { packageManager.defaultActivityIcon }
-    }
-
-    private fun setupDock() {
-        setDockIcon(b.dockPhone, resolveIntentIcon(Intent(Intent.ACTION_DIAL)))
-        setDockIcon(b.dockMessages, resolveIntentIcon(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING)))
-        setDockIcon(b.dockBrowser, resolveBrowser())
-        setDockIcon(b.dockCamera, resolveIntentIcon(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)))
-        b.dockDrawer.setImageResource(R.drawable.ic_drawer_grid)
-
-        b.dockPhone.setOnClickListener { dockTap(it); openIntent(Intent(Intent.ACTION_DIAL), "Dialer not found") }
-        b.dockMessages.setOnClickListener { dockTap(it); openIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING), "Messages not found") }
-        b.dockBrowser.setOnClickListener { dockTap(it); openBrowser() }
-        b.dockCamera.setOnClickListener { dockTap(it); openIntent(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Camera not found") }
-        b.dockDrawer.setOnClickListener { dockTap(it); openDrawer() }
-    }
-
-    private fun openBrowser() {
-        val p = browserPkg
-        if (p != null) {
-            val li = packageManager.getLaunchIntentForPackage(p)
-            if (li != null) try { startActivity(li); return } catch (_: Exception) {}
-        }
-        openIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")), "Browser not found")
-    }
-
-    private fun bounce(v: View) {
-        v.animate().cancel()
-        v.animate().scaleX(0.90f).scaleY(0.90f).setDuration(80L).withEndAction {
-            v.animate().scaleX(1f).scaleY(1f).setDuration(210L).setInterpolator(softSpring).start()
-        }.start()
-        haptic(10L)
-    }
-
-    private fun toggleTorch() {
-        try {
-            val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: return
-            isTorchOn = !isTorchOn; cm.setTorchMode(id, isTorchOn)
-            b.tileFlashlight.setBackgroundResource(if (isTorchOn) R.drawable.bg_bento_tile_active else R.drawable.bg_bento_tile)
-        } catch (_: Exception) { Toast.makeText(this, "Flashlight unavailable", Toast.LENGTH_SHORT).show() }
-    }
-
-    private fun expandShade() {
-        try {
-            val s = getSystemService(Context.STATUS_BAR_SERVICE)
-            s.javaClass.getMethod("expandNotificationsPanel").invoke(s)
-            closeQs()
-        } catch (_: Exception) { Toast.makeText(this, "Pull down from status bar", Toast.LENGTH_SHORT).show() }
-    }
-
+    openIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")), "Browser not found")
+}
     private fun loadApps() {
         val pm = packageManager
         allApps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
@@ -755,10 +630,6 @@ private fun addNotifCard(title: String, body: String) {
         dismissAppContextMenu()
         setHomeBlur(false)
         try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
-        if (isTorchOn) try {
-            val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            cm.cameraIdList.firstOrNull()?.let { cm.setTorchMode(it, false) }
-        } catch (_: Exception) {}
     }
 
     @Deprecated("Deprecated in Java")
@@ -766,7 +637,6 @@ private fun addNotifCard(title: String, body: String) {
         if (contextMenuView != null) {
             homeCanvas.dismissContextMenuState()
             dismissAppContextMenu()
-        } else if (isQsOpen) closeQs()
-        else if (isDrawerOpen) closeDrawer()
+        } else if (isDrawerOpen) closeDrawer()
     }
 }
