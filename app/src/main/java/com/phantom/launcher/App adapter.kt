@@ -14,7 +14,7 @@ class AppAdapter(
     private val onStartDrag: (AppInfo, View) -> Unit
 ) : RecyclerView.Adapter<AppAdapter.VH>() {
     private val softSpring = PathInterpolator(0.34f, 1.56f, 0.64f, 1f)
-    private val bouncy = OvershootInterpolator(1.3f)
+    private val bubblePop = OvershootInterpolator(2.4f)
 
     class VH(val binding: ItemAppBinding) : RecyclerView.ViewHolder(binding.root)
 
@@ -29,10 +29,31 @@ class AppAdapter(
         val iv = h.binding.ivAppIcon
         h.binding.tvAppLabel.text = app.label
 
-        // 🔥 Classy compact glass squircle icon
         iv.setImageDrawable(app.icon)
         iv.scaleX = 1f
         iv.scaleY = 1f
+
+        // 🔥 Scroll Bubble / Pop Ripple Animation (alpha 1f fixed -> no flicker/leak)
+        card.animate().cancel()
+        h.binding.root.alpha = 1f
+        card.scaleX = 0.80f
+        card.scaleY = 0.80f
+        val rippleDelay = (position % 4) * 22L
+        card.animate()
+            .scaleX(1.06f)
+            .scaleY(1.06f)
+            .setStartDelay(rippleDelay)
+            .setDuration(160L)
+            .setInterpolator(bubblePop)
+            .withEndAction {
+                card.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(130L)
+                    .setInterpolator(softSpring)
+                    .start()
+            }
+            .start()
 
         card.setOnClickListener { v ->
             v.animate().cancel()
@@ -45,10 +66,10 @@ class AppAdapter(
 
         card.setOnLongClickListener { v ->
             v.animate().cancel()
-            v.animate().scaleX(1.12f).scaleY(1.12f).rotation(-2f).setDuration(120L).setInterpolator(bouncy)
+            v.animate().scaleX(1.12f).scaleY(1.12f).rotation(-2f).setDuration(120L).setInterpolator(bubblePop)
                 .withEndAction {
                     v.animate().scaleX(1f).scaleY(1f).rotation(0f)
-                        .setStartDelay(120L).setDuration(180L).setInterpolator(bouncy).start()
+                        .setStartDelay(120L).setDuration(180L).setInterpolator(bubblePop).start()
                 }.start()
             onStartDrag(app, v)
             true
