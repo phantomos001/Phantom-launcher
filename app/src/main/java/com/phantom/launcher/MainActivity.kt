@@ -107,7 +107,7 @@ class MainActivity : AppCompatActivity() {
         handler.post(ticker)
         b.clockCard.setOnLongClickListener {
             haptic(18L)
-            WidgetEditor.show(this) { updatePageDots() }
+        WidgetEditor.showClock(this) { applyWidgets(); updatePageDots() }
             true
         }
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -126,7 +126,7 @@ class MainActivity : AppCompatActivity() {
             }
             setOnClickListener { haptic(10L); openDrawer() }
             setOnLongClickListener {
-                haptic(18L); WidgetEditor.show(this@MainActivity) { updatePageDots() }; true
+              haptic(18L); WidgetEditor.showSearch(this@MainActivity) { applyWidgets() }; true
             }
         }
         val slp = ConstraintLayout.LayoutParams(0, ConstraintLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -143,6 +143,11 @@ class MainActivity : AppCompatActivity() {
             textSize = 14f
             setTextColor(Color.WHITE)
         }
+        setOnLongClickListener {
+        haptic(18L)
+        WidgetEditor.showPages(this@MainActivity) { updatePageDots() }
+        true
+        }
         val dlp = ConstraintLayout.LayoutParams(0, ConstraintLayout.LayoutParams.WRAP_CONTENT).apply {
             bottomToTop = R.id.tvHomeHint
             startToStart = ConstraintLayout.LayoutParams.PARENT_ID
@@ -153,6 +158,12 @@ class MainActivity : AppCompatActivity() {
         updatePageDots()
     }
 
+        private fun applyWidgets() {
+        b.clockCard.visibility = if (WidgetPrefs.showClock) View.VISIBLE else View.GONE
+        if (::searchBar.isInitialized)
+            searchBar.visibility = if (WidgetPrefs.showSearch) View.VISIBLE else View.GONE
+        }
+        
     private fun updatePageDots() {
         if (!::pageDots.isInitialized) return
         if (currentPage >= WidgetPrefs.pageCount) currentPage = WidgetPrefs.pageCount - 1
@@ -165,7 +176,9 @@ class MainActivity : AppCompatActivity() {
         val next = (currentPage + dir).coerceIn(0, WidgetPrefs.pageCount - 1)
         if (next == currentPage) return
         currentPage = next
+        WidgetPrefs.currentPage = currentPage
         homeCanvas.setPage(currentPage)
+        applyWidgets()
         haptic(10L)
         val slideViews = listOf<View>(b.clockCard, searchBar, homeCanvas)
         for (v in slideViews) {
