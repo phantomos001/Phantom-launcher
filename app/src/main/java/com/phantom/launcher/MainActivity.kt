@@ -161,20 +161,23 @@ class MainActivity : AppCompatActivity() {
         pageDots.visibility = if (WidgetPrefs.pageCount > 1) View.VISIBLE else View.GONE
     }
 
-    private fun changePage(dir: Int) {
+        private fun changePage(dir: Int) {
         val next = (currentPage + dir).coerceIn(0, WidgetPrefs.pageCount - 1)
-                if (next == currentPage) return
+        if (next == currentPage) return
         currentPage = next
         homeCanvas.setPage(currentPage)
         haptic(10L)
-        homeCanvas.animate().cancel()
-        homeCanvas.translationX = dp(40 * dir).toFloat()
-        homeCanvas.alpha = 0.4f
-        homeCanvas.animate().translationX(0f).alpha(1f)
-            .setDuration(260L).setInterpolator(iosEase).start()
+        val slideViews = listOf<View>(b.clockCard, searchBar, homeCanvas)
+        for (v in slideViews) {
+            v.animate().cancel()
+            v.translationX = dp(90 * dir).toFloat()
+            v.alpha = 0.25f
+            v.animate().translationX(0f).alpha(1f)
+                .setDuration(300L).setInterpolator(iosEase).start()
+        }
         updatePageDots()
         Toast.makeText(this, "Page ${currentPage + 1} / ${WidgetPrefs.pageCount}", Toast.LENGTH_SHORT).show()
-    }
+        }
 
     private fun setHomeBlur(blur: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
