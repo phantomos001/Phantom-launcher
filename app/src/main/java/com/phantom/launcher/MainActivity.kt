@@ -35,6 +35,11 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
+import android.widget.ImageView
 
 class MainActivity : AppCompatActivity() {
     private lateinit var b: ActivityMainBinding
@@ -182,7 +187,7 @@ class MainActivity : AppCompatActivity() {
             .joinToString("  ") { if (it == currentPage) "●" else "○" }
         pageDots.visibility = if (WidgetPrefs.pageCount > 1) View.VISIBLE else View.GONE
     }
-
+    
         private fun changePage(dir: Int) {
         val next = (currentPage + dir).coerceIn(0, WidgetPrefs.pageCount - 1)
         if (next == currentPage) return
