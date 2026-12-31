@@ -1,7 +1,18 @@
 package com.phantom.launcher
 
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
 
 object WidgetEditor {
 
@@ -9,45 +20,181 @@ object WidgetEditor {
         0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFFFFD54F.toInt(),
         0xFF4FC3F7.toInt(), 0xFFAED581.toInt(), 0xFFF48FB1.toInt()
     )
-    private val colorNames = arrayOf("Safed", "Kaala", "Peela", "Neela", "Hara", "Gulabi")
 
-    fun show(ctx: Context, onChanged: () -> Unit) {
-        val sizeLabel = "Size: ${WidgetPrefs.clockSize.toInt()} (tap = bada, lamba = chhota)"
-        val items = arrayOf(
-            "Time size bada karo",
-            "Time size chhota karo",
-            "Time ka color badlo",
-            if (WidgetPrefs.use24Hour) "12-hour format karo" else "24-hour format karo",
-            if (WidgetPrefs.showSeconds) "Seconds band karo" else "Seconds chalu karo",
-            if (WidgetPrefs.showDate) "Date widget chhupao" else "Date widget dikhao",
-            if (WidgetPrefs.showBattery) "Battery widget chhupao" else "Battery widget dikhao",
-            if (WidgetPrefs.showSearch) "Search bar chhupao" else "Search bar dikhao",
-            "Page add karo (abhi ${WidgetPrefs.pageCount})",
-            "Page kam karo",
-            "Ho gaya"
-        )
-        AlertDialog.Builder(ctx)
-            .setTitle("Widget edit karo")
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> WidgetPrefs.clockSize = (WidgetPrefs.clockSize + 8f).coerceAtMost(120f)
-                    1 -> WidgetPrefs.clockSize = (WidgetPrefs.clockSize - 8f).coerceAtLeast(28f)
-                    2 -> {
-                        val i = colors.indexOf(WidgetPrefs.clockColor)
-                        WidgetPrefs.clockColor = colors[(i + 1) % colors.size]
-                    }
-                    3 -> WidgetPrefs.use24Hour = !WidgetPrefs.use24Hour
-                    4 -> WidgetPrefs.showSeconds = !WidgetPrefs.showSeconds
-                    5 -> WidgetPrefs.showDate = !WidgetPrefs.showDate
-                    6 -> WidgetPrefs.showBattery = !WidgetPrefs.showBattery
-                    7 -> WidgetPrefs.showSearch = !WidgetPrefs.showSearch
-                    8 -> WidgetPrefs.pageCount = (WidgetPrefs.pageCount + 1).coerceAtMost(5)
-                    9 -> WidgetPrefs.pageCount = (WidgetPrefs.pageCount - 1).coerceAtLeast(1)
-                }
-                WidgetPrefs.save(ctx)
-                onChanged()
-                if (which != 10) show(ctx, onChanged)
+    private fun dp(ctx: Context, v: Int): Int =
+        (v * ctx.resources.displayMetrics.density).toInt()
+
+    private fun sheet(ctx: Context, title: String): Pair<Dialog, LinearLayout> {
+        val dialog = Dialog(ctx)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                cornerRadii = floatArrayOf(
+                    dp(ctx, 28).toFloat(), dp(ctx, 28).toFloat(),
+                    dp(ctx, 28).toFloat(), dp(ctx, 28).toFloat(),
+                    0f, 0f, 0f, 0f
+                )
+                setColor(0xF21C1C22.toInt())
             }
-            .show()
+            setPadding(dp(ctx, 22), dp(ctx, 14), dp(ctx, 22), dp(ctx, 26))
+        }
+        val handle = View(ctx).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(ctx, 3).toFloat()
+                setColor(0x66FFFFFF)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 42), dp(ctx, 5)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(ctx, 16)
+            }
+        }
+        root.addView(handle)
+        root.addView(TextView(ctx).apply {
+            text = title
+            textSize = 19f
+            setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        })
+        dialog.setContentView(root)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM)
+            setDimAmount(0.35f)
+        }
+        return dialog to root
     }
+
+    private fun label(ctx: Context, text: String): TextView = TextView(ctx).apply {
+        this.text = text
+        textSize = 14f
+        setTextColor(0xB3FFFFFF.toInt())
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(ctx, 18); bottomMargin = dp(ctx, 6) }
+    }
+
+    private fun switchRow(
+        ctx: Context, root: LinearLayout, text: String,
+        checked: Boolean, onToggle: (Boolean) -> Unit
+    ) {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(ctx, 10) }
+        }
+        row.addView(TextView(ctx).apply {
+            this.text = text
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        row.addView(Switch(ctx).apply {
+            isChecked = checked
+            setOnCheckedChangeListener { _, v -> onToggle(v) }
+        })
+        root.addView(row)
+    }
+
+    fun showClock(ctx: Context, onChanged: () -> Unit) {
+        val (dialog, root) = sheet(ctx, "Time widget  •  Page ${WidgetPrefs.currentPage + 1}")
+
+        val sizeLabel = label(ctx, "Size  ${WidgetPrefs.clockSize.toInt()}")
+        root.addView(sizeLabel)
+        root.addView(SeekBar(ctx).apply {
+            max = 92
+            progress = (WidgetPrefs.clockSize - 28f).toInt().coerceIn(0, 92)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, v: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    WidgetPrefs.clockSize = 28f + v
+                    sizeLabel.text = "Size  ${WidgetPrefs.clockSize.toInt()}"
+                    WidgetPrefs.save(ctx)
+                    onChanged()
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        })
+
+        root.addView(label(ctx, "Color"))
+        val colorRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        for (c in colors) {
+            colorRow.addView(View(ctx).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(c)
+                    if (c == WidgetPrefs.clockColor) setStroke(dp(ctx, 3), 0xFF4FC3F7.toInt())
+                    else setStroke(dp(ctx, 1), 0x55FFFFFF)
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(ctx, 38), dp(ctx, 38)).apply {
+                    marginEnd = dp(ctx, 12)
+                }
+                setOnClickListener {
+                    WidgetPrefs.clockColor = c
+                    WidgetPrefs.save(ctx)
+                    onChanged()
+                    dialog.dismiss()
+                    showClock(ctx, onChanged)
+                }
+            })
+        }
+        root.addView(colorRow)
+
+        switchRow(ctx, root, "Date dikhao", WidgetPrefs.showDate) {
+            WidgetPrefs.showDate = it; WidgetPrefs.save(ctx); onChanged()
+        }
+        switchRow(ctx, root, "Battery dikhao", WidgetPrefs.showBattery) {
+            WidgetPrefs.showBattery = it; WidgetPrefs.save(ctx); onChanged()
+        }
+        switchRow(ctx, root, "Seconds dikhao", WidgetPrefs.showSeconds) {
+            WidgetPrefs.showSeconds = it; WidgetPrefs.save(ctx); onChanged()
+        }
+        switchRow(ctx, root, "24-hour format", WidgetPrefs.use24Hour) {
+            WidgetPrefs.use24Hour = it; WidgetPrefs.save(ctx); onChanged()
+        }
+        switchRow(ctx, root, "Is page pe time widget", WidgetPrefs.showClock) {
+            WidgetPrefs.showClock = it; WidgetPrefs.save(ctx); onChanged()
+        }
+        dialog.show()
+    }
+    
+    fun showSearch(ctx: Context, onChanged: () -> Unit) {
+        val (dialog, root) = sheet(ctx, "Search bar  •  Page ${WidgetPrefs.currentPage + 1}")
+        switchRow(ctx, root, "Is page pe search bar dikhao", WidgetPrefs.showSearch) {
+            WidgetPrefs.showSearch = it; WidgetPrefs.save(ctx); onChanged()
+        }
+        root.addView(label(ctx, "Band karne se sirf is page se gayab hoga, dusre page pe rahega."))
+        dialog.show()
+    }
+
+    fun showPages(ctx: Context, onChanged: () -> Unit) {
+        val (dialog, root) = sheet(ctx, "Home pages")
+        val countLabel = label(ctx, "Pages  ${WidgetPrefs.pageCount}")
+        root.addView(countLabel)
+        root.addView(SeekBar(ctx).apply {
+            max = 4
+            progress = (WidgetPrefs.pageCount - 1).coerceIn(0, 4)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, v: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    WidgetPrefs.pageCount = v + 1
+                    countLabel.text = "Pages  ${WidgetPrefs.pageCount}"
+                    WidgetPrefs.save(ctx)
+                    onChanged()
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        })
+        root.addView(label(ctx, "Har page ke app aur widget alag rahenge."))
+        dialog.show()
+    }
+
+    fun show(ctx: Context, onChanged: () -> Unit) = showClock(ctx, onChanged)
 }
