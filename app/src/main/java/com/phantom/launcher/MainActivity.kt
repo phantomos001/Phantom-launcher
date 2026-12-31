@@ -89,17 +89,19 @@ class MainActivity : AppCompatActivity() {
             b.tvDate.visibility = if (WidgetPrefs.showDate) View.VISIBLE else View.GONE
             b.tvWeather.text = "🔋 $batteryPct% • ColorOS Smooth"
             b.tvWeather.visibility = if (WidgetPrefs.showBattery) View.VISIBLE else View.GONE
+            b.clockCard.visibility = if (WidgetPrefs.showClock) View.VISIBLE else View.GONE
             if (::searchBar.isInitialized)
                 searchBar.visibility = if (WidgetPrefs.showSearch) View.VISIBLE else View.GONE
             handler.postDelayed(this, 1000)
         }
     }
-    
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
         WidgetPrefs.load(this)
+        WidgetPrefs.currentPage = 0
         b.rvApps.clipChildren = true; b.rvApps.clipToPadding = true
         b.rvApps.overScrollMode = View.OVER_SCROLL_NEVER
         setupWidgets(); setupHomeCanvas(); setupDrawer(); setupHomeDragReceiver()
@@ -107,12 +109,18 @@ class MainActivity : AppCompatActivity() {
         handler.post(ticker)
         b.clockCard.setOnLongClickListener {
             haptic(18L)
-        WidgetEditor.showClock(this) { applyWidgets(); updatePageDots() }
+            WidgetEditor.showClock(this) { applyWidgets(); updatePageDots() }
             true
         }
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     }
 
+    private fun applyWidgets() {
+        b.clockCard.visibility = if (WidgetPrefs.showClock) View.VISIBLE else View.GONE
+        if (::searchBar.isInitialized)
+            searchBar.visibility = if (WidgetPrefs.showSearch) View.VISIBLE else View.GONE
+    }
+    
     private fun setupWidgets() {
         searchBar = TextView(this).apply {
             id = View.generateViewId()
@@ -126,7 +134,9 @@ class MainActivity : AppCompatActivity() {
             }
             setOnClickListener { haptic(10L); openDrawer() }
             setOnLongClickListener {
-              haptic(18L); WidgetEditor.showSearch(this@MainActivity) { applyWidgets() }; true
+                haptic(18L)
+                WidgetEditor.showSearch(this@MainActivity) { applyWidgets() }
+                true
             }
         }
         val slp = ConstraintLayout.LayoutParams(0, ConstraintLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -142,11 +152,12 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             textSize = 14f
             setTextColor(Color.WHITE)
-        }
-        setOnLongClickListener {
-        haptic(18L)
-        WidgetEditor.showPages(this@MainActivity) { updatePageDots() }
-        true
+            setPadding(dp(20), dp(6), dp(20), dp(6))
+            setOnLongClickListener {
+                haptic(18L)
+                WidgetEditor.showPages(this@MainActivity) { updatePageDots() }
+                true
+            }
         }
         val dlp = ConstraintLayout.LayoutParams(0, ConstraintLayout.LayoutParams.WRAP_CONTENT).apply {
             bottomToTop = R.id.tvHomeHint
@@ -156,23 +167,23 @@ class MainActivity : AppCompatActivity() {
         }
         b.homeContainer.addView(pageDots, dlp)
         updatePageDots()
+        applyWidgets()
     }
 
-        private fun applyWidgets() {
-        b.clockCard.visibility = if (WidgetPrefs.showClock) View.VISIBLE else View.GONE
-        if (::searchBar.isInitialized)
-            searchBar.visibility = if (WidgetPrefs.showSearch) View.VISIBLE else View.GONE
-        }
-        
     private fun updatePageDots() {
         if (!::pageDots.isInitialized) return
-        if (currentPage >= WidgetPrefs.pageCount) currentPage = WidgetPrefs.pageCount - 1
+        if (currentPage >= WidgetPrefs.pageCount) {
+            currentPage = WidgetPrefs.pageCount - 1
+            WidgetPrefs.currentPage = currentPage
+            if (::homeCanvas.isInitialized) homeCanvas.setPage(currentPage)
+            applyWidgets()
+        }
         pageDots.text = (0 until WidgetPrefs.pageCount)
             .joinToString("  ") { if (it == currentPage) "●" else "○" }
         pageDots.visibility = if (WidgetPrefs.pageCount > 1) View.VISIBLE else View.GONE
     }
 
-        private fun changePage(dir: Int) {
+    private fun changePage(dir: Int) {
         val next = (currentPage + dir).coerceIn(0, WidgetPrefs.pageCount - 1)
         if (next == currentPage) return
         currentPage = next
@@ -190,7 +201,7 @@ class MainActivity : AppCompatActivity() {
         }
         updatePageDots()
         Toast.makeText(this, "Page ${currentPage + 1} / ${WidgetPrefs.pageCount}", Toast.LENGTH_SHORT).show()
-        }
+    }
 
     private fun setHomeBlur(blur: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
@@ -650,7 +661,7 @@ class MainActivity : AppCompatActivity() {
             val tvLabel = TextView(this).apply {
                 text = label; textSize = 16f; setTextColor(Color.WHITE)
             }
-                       row.addView(tvIcon); row.addView(tvLabel)
+            row.addView(tvIcon); row.addView(tvLabel)
             row.setOnClickListener { haptic(12L); dismissAppContextMenu(); action() }
             menu.addView(row, LinearLayout.LayoutParams(dp(240), LinearLayout.LayoutParams.WRAP_CONTENT))
         }
