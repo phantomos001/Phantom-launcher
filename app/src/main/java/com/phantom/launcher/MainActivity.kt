@@ -186,33 +186,64 @@ class MainActivity : AppCompatActivity() {
         pageDots.visibility = if (WidgetPrefs.pageCount > 1) View.VISIBLE else View.GONE
     }
     
-        private fun changePage(dir: Int) {
+    private var pageAnimating = false
+
+    private fun changePage(dir: Int) {
+        if (pageAnimating) return
         val next = (currentPage + dir).coerceIn(0, WidgetPrefs.pageCount - 1)
         if (next == currentPage) return
+        pageAnimating = true
         haptic(10L)
-        val slideViews = listOf<View>(b.clockCard, searchBar, homeCanvas)
-        for (v in slideViews) v.animate().cancel()
-        slideViews[0].animate()
-            .translationX(dp(-90 * dir).toFloat()).alpha(0f)
-            .setDuration(150L).setInterpolator(iosEase)
+
+        val content = findViewById<ViewGroup>(android.R.id.content)
+        val page = content.getChildAt(0)
+
+        val bmp = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+        page.draw(Canvas(bmp))
+        val snap = ImageView(this).apply {
+            setImageBitmap(bmp)
+            layoutParams = ViewGroup.LayoutParams(page.width, page.height)
+            cameraDistance = 9000f * resources.displayMetrics.density
+        }
+        content.addView(snap)
+
+        currentPage = next
+        WidgetPrefs.currentPage = currentPage
+        WidgetPrefs.save(this)
+        homeCanvas.setPage(currentPage)
+        applyWidgets()
+        updatePageDots()
+
+        val w = page.width.toFloat()
+        page.cameraDistance = 9000f * resources.displayMetrics.density
+        page.rotationY = dir * 25f
+        page.translationX = dir * w
+        page.alpha = 1f
+
+        snap.animate()
+            .rotationY(-dir * 25f)
+            .translationX(-dir * w)
+            .alpha(1f)
+            .setDuration(380)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+
+        page.animate()
+            .rotationY(0f)
+            .translationX(0f)
+            .alpha(1f)
+            .setDuration(380)
+            .setInterpolator(DecelerateInterpolator())
             .withEndAction {
-                currentPage = next
-                WidgetPrefs.currentPage = currentPage
-                homeCanvas.setPage(currentPage)
-                applyWidgets()
-                updatePageDots()
-                for (v in slideViews) {
-                    v.translationX = dp(90 * dir).toFloat()
-                    v.alpha = 0f
-                    v.animate().translationX(0f).alpha(1f)
-                        .setDuration(240L).setInterpolator(iosEase).start()
-                }
-            }.start()
-        for (v in slideViews.drop(1)) {
-            v.animate().translationX(dp(-90 * dir).toFloat()).alpha(0f)
-                .setDuration(150L).setInterpolator(iosEase).start()
-        }
-        }
+                content.removeView(snap)
+                bmp.recycle()
+                page.rotationY = 0f
+                page.translationX = 0f
+                page.alpha = 1f
+                pageAnimating = false
+            }
+            .start()
+    }
 
     private fun setHomeBlur(blur: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
