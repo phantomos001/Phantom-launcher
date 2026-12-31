@@ -107,8 +107,8 @@ object WidgetEditor {
         val sizeLabel = label(ctx, "Size  ${WidgetPrefs.clockSize.toInt()}")
         root.addView(sizeLabel)
         root.addView(SeekBar(ctx).apply {
-            max = 92
-            progress = (WidgetPrefs.clockSize - 28f).toInt().coerceIn(0, 92)
+            max = 44
+            progress = (WidgetPrefs.clockSize - 28f).toInt().coerceIn(0, 44)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, v: Int, fromUser: Boolean) {
                     if (!fromUser) return
