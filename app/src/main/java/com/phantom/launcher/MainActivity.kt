@@ -163,8 +163,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun changePage(dir: Int) {
         val next = (currentPage + dir).coerceIn(0, WidgetPrefs.pageCount - 1)
-        if (next == currentPage) return
+                if (next == currentPage) return
         currentPage = next
+        homeCanvas.setPage(currentPage)
         haptic(10L)
         homeCanvas.animate().cancel()
         homeCanvas.translationX = dp(40 * dir).toFloat()
