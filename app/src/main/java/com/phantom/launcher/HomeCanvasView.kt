@@ -27,6 +27,9 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
     )
 
     private val prefs = context.getSharedPreferences("phantom_prefs", Context.MODE_PRIVATE)
+    var currentPage = 0
+    private var allAppsCache: List<AppInfo> = emptyList()
+    private var defaultCache: List<String> = emptyList()
     private val items = mutableListOf<CanvasItem>()
     private val cols = 4
     private var rows = 5
@@ -71,6 +74,13 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
         clipChildren = false
         clipToPadding = false
         setWillNotDraw(false)
+    }
+
+    fun setPage(page: Int) {
+        if (page == currentPage) return
+        currentPage = page
+        cancelTouch()
+        if (allAppsCache.isNotEmpty()) syncApps(allAppsCache, emptyList())
     }
 
     fun isCurrentlyDragging(): Boolean = dragging != null
@@ -118,10 +128,13 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
     private fun dp(v: Float): Float = v * resources.displayMetrics.density
 
     fun syncApps(allApps: List<AppInfo>, defaultPkgs: List<String>) {
-        val orderStr = prefs.getString("pinned_order", null)
-        val target = if (orderStr != null) orderStr.split("|").filter { it.isNotBlank() } else defaultPkgs
-        if (orderStr == null && defaultPkgs.isNotEmpty()) {
-            prefs.edit().putString("pinned_order", defaultPkgs.joinToString("|")).apply()
+        allAppsCache = allApps
+        if (defaultPkgs.isNotEmpty()) defaultCache = defaultPkgs
+        val orderStr = prefs.getString("pinned_order_p$currentPage", null)
+        val target = if (orderStr != null) orderStr.split("|").filter { it.isNotBlank() }
+            else if (currentPage == 0) defaultCache else emptyList()
+        if (orderStr == null && currentPage == 0 && defaultCache.isNotEmpty()) {
+            prefs.edit().putString("pinned_order_p0", defaultCache.joinToString("|")).apply()
         }
 
         val oldMap = items.associateBy { it.app.packageName }.toMutableMap()
@@ -223,7 +236,8 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
             .setDuration(320L).setInterpolator(softSpring).start()
         onHaptic?.invoke(22L)
     }
-        private fun createItemView(app: AppInfo, col: Int, row: Int): CanvasItem {
+    
+    private fun createItemView(app: AppInfo, col: Int, row: Int): CanvasItem {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -427,11 +441,11 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
     }
 
     private fun savePos(pkg: String, col: Int, row: Int) {
-        prefs.edit().putString("pos_v3_$pkg", "$col,$row").apply()
+        prefs.edit().putString("pos_p${currentPage}_$pkg", "$col,$row").apply()
     }
 
     private fun loadPos(pkg: String): Pair<Int, Int>? {
-        val raw = prefs.getString("pos_v3_$pkg", null) ?: return null
+        val raw = prefs.getString("pos_p${currentPage}_$pkg", null) ?: return null
         val p = raw.split(",")
         if (p.size != 2) return null
         return (p[0].toIntOrNull() ?: return null) to (p[1].toIntOrNull() ?: return null)
@@ -439,7 +453,7 @@ class HomeCanvasView(context: Context) : ViewGroup(context) {
 
     private fun saveAllPinned() {
         prefs.edit()
-            .putString("pinned_order", items.map { it.app.packageName }.joinToString("|"))
+            .putString("pinned_order_p$currentPage", items.map { it.app.packageName }.joinToString("|"))
             .apply()
     }
 }
