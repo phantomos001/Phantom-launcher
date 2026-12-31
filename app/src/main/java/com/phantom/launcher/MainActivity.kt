@@ -183,25 +183,33 @@ class MainActivity : AppCompatActivity() {
         pageDots.visibility = if (WidgetPrefs.pageCount > 1) View.VISIBLE else View.GONE
     }
 
-    private fun changePage(dir: Int) {
+        private fun changePage(dir: Int) {
         val next = (currentPage + dir).coerceIn(0, WidgetPrefs.pageCount - 1)
         if (next == currentPage) return
-        currentPage = next
-        WidgetPrefs.currentPage = currentPage
-        homeCanvas.setPage(currentPage)
-        applyWidgets()
         haptic(10L)
         val slideViews = listOf<View>(b.clockCard, searchBar, homeCanvas)
-        for (v in slideViews) {
-            v.animate().cancel()
-            v.translationX = dp(90 * dir).toFloat()
-            v.alpha = 0.25f
-            v.animate().translationX(0f).alpha(1f)
-                .setDuration(300L).setInterpolator(iosEase).start()
+        for (v in slideViews) v.animate().cancel()
+        slideViews[0].animate()
+            .translationX(dp(-90 * dir).toFloat()).alpha(0f)
+            .setDuration(150L).setInterpolator(iosEase)
+            .withEndAction {
+                currentPage = next
+                WidgetPrefs.currentPage = currentPage
+                homeCanvas.setPage(currentPage)
+                applyWidgets()
+                updatePageDots()
+                for (v in slideViews) {
+                    v.translationX = dp(90 * dir).toFloat()
+                    v.alpha = 0f
+                    v.animate().translationX(0f).alpha(1f)
+                        .setDuration(240L).setInterpolator(iosEase).start()
+                }
+            }.start()
+        for (v in slideViews.drop(1)) {
+            v.animate().translationX(dp(-90 * dir).toFloat()).alpha(0f)
+                .setDuration(150L).setInterpolator(iosEase).start()
         }
-        updatePageDots()
-        Toast.makeText(this, "Page ${currentPage + 1} / ${WidgetPrefs.pageCount}", Toast.LENGTH_SHORT).show()
-    }
+        }
 
     private fun setHomeBlur(blur: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
